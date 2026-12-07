@@ -23,6 +23,10 @@
   const resultFinalScore = document.getElementById("result-final-score");
   const resultRemainingTime = document.getElementById("result-remaining-time");
   const resultMissionStatus = document.getElementById("result-mission-status");
+  const finalTotalScore = document.getElementById("final-total-score");
+  const finalCompletedLevels = document.getElementById("final-completed-levels");
+  const finalMissionTime = document.getElementById("final-mission-time");
+  const finalVictoryMessage = document.getElementById("final-victory-message");
   const distanceDisplay = document.getElementById("distance");
   const speedDisplay = document.getElementById("speed");
   const progressBar = document.getElementById("progress-bar");
@@ -82,6 +86,7 @@
     PLAYING: "playing",
     PAUSED: "paused",
     LEVEL_COMPLETED: "level-completed",
+    FINAL_VICTORY: "final-victory",
     GAME_OVER: "game-over"
   });
   const MAIN_MENU_SCREENS = ["home", "levels", "instructions", "settings"];
@@ -127,6 +132,7 @@
   let gameState = GAME_STATES.MAIN_MENU;
   let remaining = levels[selectedLevel].seconds;
   let score = 0;
+  let missionElapsed = 0;
   let lastFrame = 0;
   let collisionCooldown = 0;
   let collisionLatched = false;
@@ -1440,7 +1446,8 @@
 
   function finish(won) {
     if (gameState !== GAME_STATES.PLAYING) return;
-    setGameState(won ? GAME_STATES.LEVEL_COMPLETED : GAME_STATES.GAME_OVER);
+    const finalVictory = won && selectedLevel === levels.length - 1;
+    setGameState(finalVictory ? GAME_STATES.FINAL_VICTORY : (won ? GAME_STATES.LEVEL_COMPLETED : GAME_STATES.GAME_OVER));
     criticalGuidance.hidden = true;
     clearControls();
     cancelAnimationFrame(frameHandle);
@@ -1453,6 +1460,16 @@
       progressBar.style.width = "100%";
       progressValue.textContent = "100%";
       unlockNextLevel();
+    }
+    if (finalVictory) {
+      finalTotalScore.textContent = score.toLocaleString();
+      finalCompletedLevels.textContent = `${String(selectedLevel + 1).padStart(2, "0")} / ${String(levels.length).padStart(2, "0")}`;
+      finalMissionTime.textContent = formatTime(Math.ceil(missionElapsed));
+      finalVictoryMessage.textContent = `Congratulations! You completed all ${levels.length} levels and delivered the patient to ${destinationName}.`;
+      playTone(720, 0.2);
+      playTone(940, 0.24, "sine", 0.16);
+      showMenuScreen("final-victory");
+      return;
     }
     document.getElementById("result-kicker").textContent = won ? "LEVEL COMPLETED · MISSION SUCCESS" : "GAME OVER · RESPONSE WINDOW CLOSED";
     document.getElementById("result-title").innerHTML = won ? "Level <span>completed.</span>" : "Game <span>over.</span>";
@@ -1483,6 +1500,7 @@
   function prepareMission() {
     clearToast();
     criticalRouteStep = 0;
+    missionElapsed = 0;
     start = levels[selectedLevel].start;
     destination = levels[selectedLevel].destination;
     destinationName = levels[selectedLevel].destinationName;
@@ -1550,6 +1568,13 @@
     prepareMission();
   }
 
+  function playAgain() {
+    if (gameState !== GAME_STATES.FINAL_VICTORY) return;
+    setLevel(0);
+    prepareMission();
+    beginMission();
+  }
+
   function exitToMainMenu() {
     setGameState(GAME_STATES.MAIN_MENU, "home");
     cancelAnimationFrame(frameHandle);
@@ -1560,6 +1585,7 @@
     collisionEffect = 0;
     remaining = levels[selectedLevel].seconds;
     score = 0;
+    missionElapsed = 0;
     updateHud();
     draw(performance.now());
   }
@@ -1641,6 +1667,7 @@
   }
 
   function update(delta) {
+    missionElapsed += delta;
     remaining -= delta;
     if (remaining <= 0) {
       remaining = 0;
@@ -1779,6 +1806,8 @@
   document.getElementById("restart-button").addEventListener("click", restartGame);
   document.getElementById("exit-to-menu").addEventListener("click", exitToMainMenu);
   document.getElementById("result-retry").addEventListener("click", restartGame);
+  document.getElementById("final-play-again").addEventListener("click", playAgain);
+  document.getElementById("final-main-menu").addEventListener("click", exitToMainMenu);
   nextLevelButton.addEventListener("click", loadNextLevel);
   document.getElementById("result-menu").addEventListener("click", exitToMainMenu);
   document.querySelectorAll("[data-open-screen]").forEach((button) => {

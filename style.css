@@ -420,6 +420,16 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
 .result-stat span, .result-stat strong { display: block; }
 .result-stat span { color: #91a29d; font-size: 7px; letter-spacing: .7px; }
 .result-stat strong { margin-top: 6px; color: var(--lime); font-size: 12px; font-variant-numeric: tabular-nums; }
+.final-victory-card { width: min(560px, 100%); border-color: rgba(240, 139, 103, .42); background: linear-gradient(150deg, rgba(28, 39, 45, .98), rgba(17, 29, 37, .98)); }
+.final-victory-emblem { width: 44px; height: 44px; border-color: rgba(255, 171, 105, .52); color: #ffb36e; box-shadow: 0 0 24px rgba(238, 114, 84, .2); font-size: 23px; }
+.final-victory-kicker { color: #ffb36e; letter-spacing: 1.1px; }
+.final-victory-card h2 span { color: #ffb36e; }
+.final-victory-message { max-width: 430px; margin: 12px auto 18px !important; color: #c3cfce !important; font-size: 12px !important; line-height: 1.6; }
+.final-victory-stats .result-stat { background: rgba(44, 58, 65, .62); }
+.final-victory-stats .result-stat strong { color: #ffd18d; }
+.final-victory-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 17px; }
+.final-victory-actions .text-button { margin: 0; padding: 11px 14px; border: 1px solid rgba(205, 222, 215, .2); border-radius: 6px; }
+.final-victory-actions .text-button:hover { border-color: rgba(200, 237, 118, .45); }
 .dialog-card > .ready-instructions { margin: -8px 0 19px; padding: 9px 11px; border: 1px solid rgba(200,237,118,.2); border-radius: 5px; background: rgba(200,237,118,.06); color: #c0ccca; font-size: 10px; line-height: 1.55; }
 .dialog-card .start-button { min-height: 43px; padding: 11px 14px; font-size: 11px; }
 #next-level-button[hidden] { display: none; }
