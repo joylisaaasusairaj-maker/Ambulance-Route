@@ -52,7 +52,7 @@
   const MAX_LANE_SHIFT = 13;
   const levels = [
     { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 120, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
-    { name: "Riverside Rescue", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Riverside Clinic", mapLabel: "RIVERSIDE", seconds: 68 },
+    { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 68, cityTraffic: true, trafficLimit: 76, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.25, trafficSpawnInterval: [2.5, 4.5] },
     { name: "Westside Urgent", start: { x: 110, y: 110 }, destination: { x: 860, y: 590 }, destinationName: "Westside Trauma Centre", mapLabel: "WESTSIDE", seconds: 65 }
   ];
   const GAME_STATES = Object.freeze({
@@ -154,6 +154,7 @@
 
   function createTrafficLanes() {
     trafficLanes.length = 0;
+    const spawnInterval = levels[selectedLevel].trafficSpawnInterval || [2.5, 6.5];
     if (levels[selectedLevel].trainingRoad) {
       [
         { offset: -17, direction: 1 },
@@ -164,7 +165,7 @@
           coordinate: levels[selectedLevel].start.y + offset,
           direction,
           length: WIDTH,
-          nextSpawn: randomBetween(...levels[selectedLevel].trafficSpawnInterval)
+          nextSpawn: randomBetween(...spawnInterval)
         });
       });
       return;
@@ -178,7 +179,7 @@
           coordinate: roadY + offset,
           direction: laneIndex < 2 ? -1 : 1,
           length: WIDTH,
-          nextSpawn: randomBetween(2.5, 6.5)
+          nextSpawn: randomBetween(...spawnInterval)
         });
       });
     });
@@ -189,7 +190,7 @@
           coordinate: roadX + offset,
           direction: laneIndex < 2 ? 1 : -1,
           length: HEIGHT,
-          nextSpawn: randomBetween(2.5, 6.5)
+          nextSpawn: randomBetween(...spawnInterval)
         });
       });
     });
@@ -200,8 +201,15 @@
   }
 
   function chooseVehicleType() {
-    if (levels[selectedLevel].trainingRoad) return Math.random() < 0.8 ? "car" : "van";
+    const level = levels[selectedLevel];
+    if (level.trainingRoad) return Math.random() < 0.8 ? "car" : "van";
     const choice = Math.random();
+    if (level.cityTraffic) {
+      if (choice < 0.36) return "car";
+      if (choice < 0.58) return "van";
+      if (choice < 0.82) return "truck";
+      return "bus";
+    }
     if (choice < 0.5) return "car";
     if (choice < 0.72) return "van";
     if (choice < 0.88) return "truck";
@@ -219,7 +227,7 @@
       type,
       width: spec.width,
       height: spec.height,
-      speed: randomBetween(...(level.trafficSpeed || spec.speed)),
+      speed: randomBetween(...(level.trafficSpeed || spec.speed)) * (level.trafficSpeedMultiplier || 1),
       color: spec.colors[Math.floor(Math.random() * spec.colors.length)],
       cargoColor: type === "truck" ? ["#d4c7a6", "#9aa7a2", "#b8a283"][Math.floor(Math.random() * 3)] : null
     };
@@ -265,7 +273,7 @@
     const level = levels[selectedLevel];
     trafficLanes.forEach((lane) => {
       lane.nextSpawn = randomBetween(...(level.trafficSpawnInterval || [2.5, 6.5]));
-      const initialCount = level.trainingRoad ? 1 : (Math.random() < 0.4 ? 2 : 1);
+      const initialCount = level.initialTrafficPerLane || (level.trainingRoad ? 1 : (Math.random() < 0.4 ? 2 : 1));
       for (let count = 0; count < initialCount; count += 1) {
         for (let attempt = 0; attempt < 24 && traffic.length < (level.trafficLimit || TRAFFIC_LIMIT); attempt += 1) {
           const vehicle = createTrafficVehicle(lane, Math.random() * lane.length);
@@ -544,14 +552,67 @@
     });
   }
 
+  function drawRoadsideBarrier(x, y) {
+    ctx.fillStyle = "#445258";
+    roundedRect(x - 18, y - 4, 36, 8, 2);
+    ctx.fill();
+    ctx.fillStyle = "#e48a59";
+    for (let stripe = -13; stripe <= 12; stripe += 13) {
+      ctx.beginPath();
+      ctx.moveTo(x + stripe - 3, y - 3);
+      ctx.lineTo(x + stripe + 2, y - 3);
+      ctx.lineTo(x + stripe - 1, y + 3);
+      ctx.lineTo(x + stripe - 6, y + 3);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function drawTrafficCone(x, y) {
+    ctx.fillStyle = "#dd8055";
+    ctx.beginPath();
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x + 4, y + 4);
+    ctx.lineTo(x - 4, y + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#f3e7d0";
+    ctx.fillRect(x - 2, y, 4, 2);
+  }
+
+  function drawTrafficSignal(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "#2d3b40";
+    roundedRect(-5, -10, 10, 20, 2);
+    ctx.fill();
+    ["#e36e62", "#d9b85c", "#79a275"].forEach((color, index) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(0, -6 + index * 6, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   function drawCityDetails() {
-    if (levels[selectedLevel].trainingRoad) return;
+    const level = levels[selectedLevel];
+    if (level.trainingRoad) return;
     const horizontalMidpoints = roadXs.slice(0, -1).map((x, index) => (x + roadXs[index + 1]) / 2);
     const verticalMidpoints = roadYs.slice(0, -1).map((y, index) => (y + roadYs[index + 1]) / 2);
-    roadYs.forEach((y) => {
-      horizontalMidpoints.forEach((x) => {
-        drawTree(x, y - 49, 7);
-        drawTree(x, y + 49, 7);
+    roadYs.forEach((y, row) => {
+      horizontalMidpoints.forEach((x, column) => {
+        if (level.cityTraffic && (row + column) % 2 === 0) {
+          const obstacleOffset = (row + column) % 4 === 0 ? -49 : 49;
+          const obstacleY = y + obstacleOffset;
+          drawRoadsideBarrier(x, obstacleY);
+          drawTrafficCone(x - 23, obstacleY);
+          drawTrafficCone(x + 23, obstacleY);
+          drawTree(x, y - obstacleOffset, 7);
+        } else {
+          drawTree(x, y - 49, 7);
+          drawTree(x, y + 49, 7);
+        }
       });
     });
     roadXs.forEach((x) => {
@@ -560,6 +621,13 @@
         drawTree(x + 49, y, 7);
       });
     });
+    if (level.cityTraffic) {
+      roadYs.forEach((y, row) => {
+        roadXs.forEach((x, column) => {
+          drawTrafficSignal(x + (column % 2 === 0 ? -49 : 49), y + (row % 2 === 0 ? -49 : 49));
+        });
+      });
+    }
   }
 
   function drawDestination(time) {
@@ -951,7 +1019,9 @@
     menuDestination.textContent = level.destinationName;
     menuTimeWindow.textContent = formatTime(level.seconds);
     missionLabel.textContent = `EMERGENCY RESPONSE · MISSION ${String(selectedLevel + 1).padStart(2, "0")}`;
-    document.getElementById("area-map-name").textContent = level.trainingRoad ? "TRAINING ROAD" : "DOWNTOWN";
+    document.getElementById("area-map-name").textContent = level.trainingRoad
+      ? "TRAINING ROAD"
+      : (level.cityTraffic ? "CITY CENTER" : "DOWNTOWN");
     document.getElementById("selected-level-name").textContent = level.name;
     destinationNameDisplay.textContent = level.destinationName;
     destinationMapName.textContent = level.mapLabel;
@@ -1133,7 +1203,9 @@
     readyDescription.textContent = `Reach ${destinationName} within ${formatTime(remaining)}.`;
     readyInstructions.textContent = levels[selectedLevel].trainingRoad
       ? "Two-lane road: ↑/W accelerate, ↓/S brake, ←/A or →/D steer. Stay in lane and avoid traffic; collisions cost 3 seconds."
-      : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds.";
+      : (levels[selectedLevel].cityTraffic
+        ? "Four-lane city grid: watch signals, steer around traffic, and watch for buses and trucks. Collisions cost 3 seconds."
+        : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds.");
     updateHud();
     setGameState(GAME_STATES.READY, "ready");
   }
