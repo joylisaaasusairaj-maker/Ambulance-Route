@@ -61,6 +61,8 @@
   const COLLISION_REPEAT_DELAY = 0.75;
   const COLLISION_FEEDBACK_DURATION = 0.65;
   const COLLISION_STATUS_DURATION = 2.2;
+  const MAX_FRAME_DELTA = 0.25;
+  const SIMULATION_STEP = 1 / 60;
   const MISSION_REWARD_POINTS = 1000;
   const EFFICIENCY_BONUS_PER_SECOND = 25;
   const LEVEL_PROGRESS_KEY = "ambulance-route-highest-unlocked-level";
@@ -120,6 +122,7 @@
     turnLock: null
   };
   const controls = { left: false, right: false, accelerate: false, brake: false };
+  const activeTouchPointers = new Map();
   const directions = {
     up: { x: 0, y: -1, axis: "vertical" },
     down: { x: 0, y: 1, axis: "vertical" },
@@ -1358,6 +1361,8 @@
     controls.right = false;
     controls.accelerate = false;
     controls.brake = false;
+    activeTouchPointers.forEach(({ button }) => button.classList.remove("is-active"));
+    activeTouchPointers.clear();
     player.turnRequest = 0;
     player.steering = 0;
   }
@@ -1840,9 +1845,18 @@
       if (hasExited) traffic.splice(index, 1);
     }
 
+    let spawnedThisUpdate = false;
     trafficLanes.forEach((lane) => {
       lane.nextSpawn -= delta;
-      if (lane.nextSpawn > 0 || traffic.length >= trafficLimit) return;
+      if (lane.nextSpawn > 0) return;
+      if (traffic.length >= trafficLimit) {
+        lane.nextSpawn = randomBetween(0.25, 0.7);
+        return;
+      }
+      if (spawnedThisUpdate) {
+        lane.nextSpawn = Math.max(lane.nextSpawn, randomBetween(0.15, 0.45));
+        return;
+      }
 
       const vehicle = createTrafficVehicle(lane, 0);
       const spawnCoordinate = lane.direction > 0
@@ -1853,6 +1867,7 @@
 
       if (isSafeTrafficSpawn(vehicle)) {
         traffic.push(vehicle);
+        spawnedThisUpdate = true;
         lane.nextSpawn = randomBetween(...(level.trafficSpawnInterval || [5.5, 10.5]));
       } else {
         lane.nextSpawn = randomBetween(0.65, 1.4);
@@ -1860,14 +1875,14 @@
     });
   }
 
-  function update(delta) {
+  function updateMissionClock(delta) {
     missionElapsed += delta;
     remaining -= delta;
     if (remaining <= 0) {
       remaining = 0;
       updateHud();
       finish(false);
-      return;
+      return false;
     }
 
     const countdownSecond = Math.ceil(remaining);
@@ -1875,7 +1890,15 @@
       lastCountdownSecond = countdownSecond;
       if (countdownSecond > 0 && countdownSecond <= 10) playCountdownSound(countdownSecond);
     }
+    return true;
+  }
 
+  function update(delta) {
+    if (remaining <= 0) {
+      updateHud();
+      finish(false);
+      return;
+    }
     collisionCooldown = Math.max(0, collisionCooldown - delta);
     collisionEffect = Math.max(0, collisionEffect - delta);
     collisionStatusTimer = Math.max(0, collisionStatusTimer - delta);
@@ -1943,9 +1966,20 @@
 
   function loop(now) {
     if (gameState !== GAME_STATES.PLAYING) return;
-    const delta = Math.min((now - lastFrame) / 1000, .04);
+    const wallElapsed = Math.max((now - lastFrame) / 1000, 0);
+    let elapsed = Math.min(wallElapsed, MAX_FRAME_DELTA);
     lastFrame = now;
-    update(delta);
+    let simulatedElapsed = 0;
+    while (elapsed > 0 && gameState === GAME_STATES.PLAYING) {
+      const step = Math.min(elapsed, SIMULATION_STEP);
+      if (!updateMissionClock(step)) break;
+      update(step);
+      elapsed -= step;
+      simulatedElapsed += step;
+    }
+    if (gameState === GAME_STATES.PLAYING && wallElapsed > simulatedElapsed) {
+      updateMissionClock(wallElapsed - simulatedElapsed);
+    }
     draw(now);
     if (gameState === GAME_STATES.PLAYING) frameHandle = requestAnimationFrame(loop);
   }
@@ -1958,6 +1992,19 @@
     }
   }
 
+  function releaseTouchPointer(event) {
+    const active = activeTouchPointers.get(event.pointerId);
+    if (!active) return;
+    activeTouchPointers.delete(event.pointerId);
+    if (!Array.from(activeTouchPointers.values()).some((pointer) => pointer.control === active.control)) {
+      setControl(active.control, false);
+    }
+    if (!Array.from(activeTouchPointers.values()).some((pointer) => pointer.button === active.button)) {
+      active.button.classList.remove("is-active");
+    }
+    if (event.cancelable) event.preventDefault();
+  }
+
   const keyControls = {
     ArrowUp: "accelerate", w: "accelerate", W: "accelerate",
     ArrowDown: "brake", s: "brake", S: "brake",
@@ -1968,7 +2015,7 @@
 
   window.addEventListener("keydown", (event) => {
     const control = keyControls[event.key];
-    if (!control) return;
+    if (!control || gameState !== GAME_STATES.PLAYING) return;
     event.preventDefault();
     if (event.repeat) return;
     setControl(control, true);
@@ -1977,27 +2024,30 @@
   window.addEventListener("keyup", (event) => {
     const control = keyControls[event.key];
     if (!control) return;
-    event.preventDefault();
+    if (gameState === GAME_STATES.PLAYING) event.preventDefault();
     setControl(control, false);
   });
 
   window.addEventListener("blur", clearControls);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && gameState === GAME_STATES.PLAYING) pauseGame();
+  });
 
   document.querySelectorAll(".touch-controls button").forEach((button) => {
     const control = touchControls[button.dataset.direction];
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
-      button.setPointerCapture(event.pointerId);
+      activeTouchPointers.set(event.pointerId, { control, button });
       setControl(control, true);
+      button.classList.add("is-active");
+      if (event.isTrusted && button.setPointerCapture) button.setPointerCapture(event.pointerId);
     });
-    const releaseControl = (event) => {
-      event.preventDefault();
-      setControl(control, false);
-    };
-    button.addEventListener("pointerup", releaseControl);
-    button.addEventListener("pointercancel", releaseControl);
-    button.addEventListener("lostpointercapture", releaseControl);
+    button.addEventListener("pointerup", releaseTouchPointer);
+    button.addEventListener("pointercancel", releaseTouchPointer);
+    button.addEventListener("lostpointercapture", releaseTouchPointer);
   });
+  window.addEventListener("pointerup", releaseTouchPointer);
+  window.addEventListener("pointercancel", releaseTouchPointer);
 
   startButton.addEventListener("click", startGame);
   document.getElementById("start-selected").addEventListener("click", startGame);
