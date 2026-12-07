@@ -18,6 +18,8 @@
   const timerDisplay = document.getElementById("timer");
   const scoreDisplay = document.getElementById("score");
   const currentLevelDisplay = document.getElementById("current-level");
+  const nextLevelButton = document.getElementById("next-level-button");
+  const resultRetryButton = document.getElementById("result-retry");
   const distanceDisplay = document.getElementById("distance");
   const speedDisplay = document.getElementById("speed");
   const progressBar = document.getElementById("progress-bar");
@@ -1096,6 +1098,13 @@
     document.getElementById("result-description").textContent = won
       ? `You reached ${destinationName}. Rescue award: ${MISSION_REWARD_POINTS.toLocaleString()} points; efficiency bonus: ${efficiencyBonus.toLocaleString()} points. Final score: ${score.toLocaleString()}.`
       : `The route took too long to reach ${destinationName}. Final score: ${score.toLocaleString()}.`;
+    const hasNextLevel = won && selectedLevel < levels.length - 1;
+    nextLevelButton.hidden = !hasNextLevel;
+    resultRetryButton.classList.toggle("start-button", !hasNextLevel);
+    resultRetryButton.classList.toggle("text-button", hasNextLevel);
+    resultRetryButton.innerHTML = hasNextLevel
+      ? "Retry Level"
+      : 'Retry Level <span aria-hidden="true">→</span>';
     document.getElementById("result-emblem").textContent = won ? "✚" : "◷";
     playTone(won ? 720 : 220, 0.2);
     if (won) playTone(940, 0.24, "sine", 0.16);
@@ -1162,6 +1171,12 @@
     if (![GAME_STATES.PAUSED, GAME_STATES.LEVEL_COMPLETED, GAME_STATES.GAME_OVER].includes(gameState)) return;
     prepareMission();
     beginMission();
+  }
+
+  function loadNextLevel() {
+    if (gameState !== GAME_STATES.LEVEL_COMPLETED || selectedLevel >= levels.length - 1) return;
+    setLevel(selectedLevel + 1);
+    prepareMission();
   }
 
   function exitToMainMenu() {
@@ -1389,6 +1404,7 @@
   document.getElementById("restart-button").addEventListener("click", restartGame);
   document.getElementById("exit-to-menu").addEventListener("click", exitToMainMenu);
   document.getElementById("result-retry").addEventListener("click", restartGame);
+  nextLevelButton.addEventListener("click", loadNextLevel);
   document.getElementById("result-menu").addEventListener("click", exitToMainMenu);
   document.querySelectorAll("[data-open-screen]").forEach((button) => {
     button.addEventListener("click", () => {
