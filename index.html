@@ -10,7 +10,7 @@
     <script src="script.js" defer></script>
   </head>
   <body>
-    <main class="app">
+    <main class="app is-menu-mode">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Ambulance Route home">
           <span class="brand-mark" aria-hidden="true">
@@ -29,7 +29,7 @@
 
       <section class="mission-heading" aria-labelledby="game-title">
         <div>
-          <p class="eyebrow">EMERGENCY RESPONSE · MISSION 01</p>
+          <p class="eyebrow" id="mission-label">EMERGENCY RESPONSE · MISSION 01</p>
           <h1 id="game-title">Ambulance <span>Route</span></h1>
           <p class="mission-subtitle">Every second matters. Get your patient to safety.</p>
         </div>
@@ -45,7 +45,7 @@
           <span class="hud-separator" aria-hidden="true"></span>
           <div class="hud-item destination-hud">
             <span class="hud-icon target-icon" aria-hidden="true">◎</span>
-            <span class="hud-copy"><small>DESTINATION</small><strong>St. Mary's Hospital</strong></span>
+            <span class="hud-copy"><small>DESTINATION</small><strong id="destination-name">St. Mary's Hospital</strong></span>
           </div>
           <span class="hud-separator distance-separator" aria-hidden="true"></span>
           <div class="hud-item distance-hud">
@@ -56,21 +56,167 @@
             <div class="progress-label"><span>ROUTE PROGRESS</span><strong id="progress-value">0%</strong></div>
             <div class="progress-track"><span id="progress-bar"></span></div>
           </div>
+          <button class="pause-button" id="pause-button" type="button" aria-label="Pause game">Ⅱ <span>PAUSE</span></button>
         </div>
 
         <div class="canvas-wrap">
           <canvas id="game-canvas" width="1200" height="700" aria-label="Top-down city map. Use the arrow keys or WASD to drive the ambulance to St. Mary's Hospital."></canvas>
           <div class="map-label map-label-a"><span class="map-pin" aria-hidden="true">+</span> DOWNTOWN</div>
-          <div class="map-label map-label-b"><span class="map-pin hospital-pin" aria-hidden="true">✚</span> ST. MARY'S</div>
+          <div class="map-label map-label-b"><span class="map-pin hospital-pin" aria-hidden="true">✚</span> <span id="destination-map-name">ST. MARY'S</span></div>
           <div class="game-overlay" id="game-overlay">
-            <div class="overlay-card">
-              <span class="overlay-emblem" aria-hidden="true">✚</span>
-              <p class="eyebrow" id="overlay-eyebrow">DISPATCH CALL · PRIORITY 1</p>
-              <h2 id="overlay-title">A life is<br><span>in your hands.</span></h2>
-              <p class="overlay-description" id="overlay-description">Navigate the city and reach St. Mary's Hospital before the clock runs out.</p>
-              <button class="start-button" id="start-button" type="button">Start dispatch <span aria-hidden="true">→</span></button>
-              <p class="overlay-hint">ARROW KEYS <span>OR</span> WASD TO DRIVE</p>
+            <div class="menu-chrome">
+              <a class="brand menu-brand" href="#" aria-label="Ambulance Route home">
+                <span class="brand-mark" aria-hidden="true">
+                  <svg viewBox="0 0 40 40" fill="none">
+                    <rect x="4" y="10" width="23" height="19" rx="5" fill="currentColor"/>
+                    <path d="M27 16h5l5 6v7H27V16Z" fill="currentColor"/>
+                    <path d="M15.5 13.5v12M9.5 19.5h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="12" cy="30" r="3" fill="#15232D"/>
+                    <circle cx="31" cy="30" r="3" fill="#15232D"/>
+                  </svg>
+                </span>
+                <span class="brand-name">route<span>ready</span></span>
+              </a>
+              <span class="menu-chrome-status"><span class="status-dot"></span> DISPATCH ONLINE <i></i> METRO DISTRICT</span>
             </div>
+            <section class="menu-screen is-active" data-menu-screen="home" aria-labelledby="menu-title">
+              <div class="home-menu-layout">
+                <div class="home-menu-copy">
+                  <p class="menu-kicker"><span class="status-dot"></span> CITY EMS <span class="menu-kicker-divider">/</span> UNIT AM-07</p>
+                  <p class="eyebrow">EMERGENCY RESPONSE · DISPATCH 01</p>
+                  <h2 class="home-title" id="menu-title">Ambulance<br><span>Route</span></h2>
+                  <p class="home-description">The city is counting on you. Get behind the wheel and make every second count.</p>
+                  <button class="start-button" id="start-button" type="button">Play Game <span aria-hidden="true">→</span></button>
+                  <nav class="menu-actions" aria-label="Main menu">
+                    <button class="menu-action" type="button" data-open-screen="levels">
+                      <span class="menu-action-icon" aria-hidden="true">⌖</span><span>Level Selection</span><span class="menu-action-arrow" aria-hidden="true">→</span>
+                    </button>
+                    <button class="menu-action" type="button" data-open-screen="instructions">
+                      <span class="menu-action-icon" aria-hidden="true">≡</span><span>Instructions</span><span class="menu-action-arrow" aria-hidden="true">→</span>
+                    </button>
+                    <button class="menu-action" type="button" data-open-screen="settings">
+                      <span class="menu-action-icon" aria-hidden="true">◖</span><span>Sound Settings</span><span class="menu-action-arrow" aria-hidden="true">→</span>
+                    </button>
+                  </nav>
+                </div>
+                <aside class="dispatch-card" aria-label="Current emergency dispatch">
+                  <div class="dispatch-card-heading">
+                    <span class="live-badge"><span class="status-dot"></span> LIVE DISPATCH</span>
+                    <span class="dispatch-call-number" id="menu-level-code">CALL 01</span>
+                  </div>
+                  <div class="route-preview" aria-hidden="true">
+                    <svg viewBox="0 0 300 145" fill="none">
+                      <path class="mini-map-road" d="M14 24h272M14 70h272M14 116h272M46 8v130M112 8v130M180 8v130M252 8v130"/>
+                      <path class="mini-map-route" d="M46 116v-46h66V24h140"/>
+                      <circle class="mini-map-origin" cx="46" cy="116" r="6"/>
+                      <circle class="mini-map-destination" cx="252" cy="24" r="7"/>
+                      <path class="mini-map-cross" d="M252 20v8m-4-4h8"/>
+                      <path class="mini-map-glow" d="M46 116v-46h66V24h140"/>
+                    </svg>
+                    <span class="route-origin-label">UNIT AM-07</span>
+                    <span class="route-destination-label">HOSPITAL</span>
+                  </div>
+                  <div class="dispatch-card-footer">
+                    <div><small>DESTINATION</small><strong id="menu-destination">St. Mary's Hospital</strong></div>
+                    <div class="dispatch-time"><small>TIME WINDOW</small><strong id="menu-time-window">01:15</strong></div>
+                  </div>
+                  <div class="dispatch-card-status"><span>PRIORITY ONE</span><span class="dispatch-status-dot"></span><span>UNIT READY</span></div>
+                </aside>
+              </div>
+            </section>
+
+            <section class="menu-screen" data-menu-screen="levels" aria-labelledby="levels-title">
+              <div class="subscreen-content">
+                <div class="subscreen-heading">
+                  <button class="back-button" type="button" data-open-screen="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+                  <span class="subscreen-kicker">MISSION CONTROL · SELECT A CALL</span>
+                  <h2 id="levels-title">Choose your <span>route.</span></h2>
+                  <p>Pick a dispatch to see where the city needs you.</p>
+                </div>
+                <div class="level-grid">
+                  <article class="level-card is-selected" data-level-card="0">
+                    <div class="level-card-top"><span class="level-number">01</span><span class="level-selection-label">SELECTED</span></div>
+                    <h3>Downtown Dash</h3>
+                    <p>Thread the central grid and reach St. Mary's.</p>
+                    <div class="level-card-meta"><span>75 SEC</span><span>◈ EASY</span></div>
+                    <button class="level-select-button" type="button" data-select-level="0">Selected <span aria-hidden="true">✓</span></button>
+                  </article>
+                  <article class="level-card" data-level-card="1">
+                    <div class="level-card-top"><span class="level-number">02</span><span class="level-selection-label">AVAILABLE</span></div>
+                    <h3>Riverside Rescue</h3>
+                    <p>Race across town to the riverside clinic.</p>
+                    <div class="level-card-meta"><span>68 SEC</span><span>◈ MEDIUM</span></div>
+                    <button class="level-select-button" type="button" data-select-level="1">Select route <span aria-hidden="true">→</span></button>
+                  </article>
+                  <article class="level-card" data-level-card="2">
+                    <div class="level-card-top"><span class="level-number">03</span><span class="level-selection-label">AVAILABLE</span></div>
+                    <h3>Westside Urgent</h3>
+                    <p>Navigate the long cross-city trauma call.</p>
+                    <div class="level-card-meta"><span>65 SEC</span><span>◈ CHALLENGE</span></div>
+                    <button class="level-select-button" type="button" data-select-level="2">Select route <span aria-hidden="true">→</span></button>
+                  </article>
+                </div>
+                <div class="subscreen-footer">
+                  <span class="selection-summary">CURRENT CALL <strong id="selected-level-name">Downtown Dash</strong></span>
+                  <button class="start-button start-selected-button" id="start-selected" type="button">Play selected route <span aria-hidden="true">→</span></button>
+                </div>
+              </div>
+            </section>
+
+            <section class="menu-screen" data-menu-screen="instructions" aria-labelledby="instructions-title">
+              <div class="subscreen-content info-screen">
+                <div class="subscreen-heading">
+                  <button class="back-button" type="button" data-open-screen="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+                  <span class="subscreen-kicker">FIELD GUIDE · AM-07</span>
+                  <h2 id="instructions-title">The road is <span>yours.</span></h2>
+                  <p>Quick briefing before you answer the call.</p>
+                </div>
+                <div class="instruction-grid">
+                  <article class="instruction-item"><span class="instruction-number">01</span><div><h3>Drive the grid</h3><p>Use <kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Touch arrows are available on mobile.</p></div></article>
+                  <article class="instruction-item"><span class="instruction-number">02</span><div><h3>Turn at junctions</h3><p>Choose a direction and your ambulance will take the next intersection in that direction.</p></div></article>
+                  <article class="instruction-item"><span class="instruction-number">03</span><div><h3>Beat the clock</h3><p>Reach the marked hospital before time runs out. Traffic collisions cost three seconds.</p></div></article>
+                </div>
+                <button class="start-button info-start-button" id="instructions-play" type="button">I'm ready — Play Game <span aria-hidden="true">→</span></button>
+              </div>
+            </section>
+
+            <section class="menu-screen" data-menu-screen="settings" aria-labelledby="settings-title">
+              <div class="settings-card">
+                <button class="back-button" type="button" data-open-screen="home"><span aria-hidden="true">←</span> MAIN MENU</button>
+                <span class="subscreen-kicker">PREFERENCES · AUDIO</span>
+                <h2 id="settings-title">Sound <span>settings.</span></h2>
+                <p>Choose how much of the emergency response you hear.</p>
+                <div class="setting-row">
+                  <div><strong>Sound effects</strong><small>Dispatch tones and traffic alerts</small></div>
+                  <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="false"><span id="sound-status">Off</span><span class="toggle-track"><span></span></span></button>
+                </div>
+                <label class="volume-setting" for="sound-volume"><span><strong>Master volume</strong><output id="volume-value" for="sound-volume">45%</output></span><input id="sound-volume" type="range" min="0" max="100" value="45"></label>
+                <p class="settings-note">Dispatch tones and traffic alerts play during a mission.</p>
+                <button class="start-button settings-done-button" type="button" data-open-screen="home">Done <span aria-hidden="true">✓</span></button>
+              </div>
+            </section>
+
+            <section class="menu-screen" data-menu-screen="pause" aria-labelledby="pause-title">
+              <div class="dialog-card">
+                <span class="dialog-emblem" aria-hidden="true">Ⅱ</span>
+                <span class="subscreen-kicker">MISSION PAUSED · AM-07</span>
+                <h2 id="pause-title">Take a <span>breath.</span></h2>
+                <p>Your route is on hold. The city will wait.</p>
+                <button class="start-button" id="resume-button" type="button">Resume mission <span aria-hidden="true">→</span></button>
+                <button class="text-button" id="exit-to-menu" type="button">Exit to main menu</button>
+              </div>
+            </section>
+
+            <section class="menu-screen" data-menu-screen="result" aria-labelledby="result-title">
+              <div class="dialog-card">
+                <span class="dialog-emblem" id="result-emblem" aria-hidden="true">✚</span>
+                <span class="subscreen-kicker" id="result-kicker">MISSION COMPLETE</span>
+                <h2 id="result-title">Patient <span>delivered.</span></h2>
+                <p id="result-description">Your quick response made all the difference.</p>
+                <button class="start-button" id="result-retry" type="button">Play again <span aria-hidden="true">→</span></button>
+                <button class="text-button" id="result-menu" type="button">Back to main menu</button>
+              </div>
+            </section>
           </div>
           <div class="toast" id="toast" role="status" aria-live="polite"></div>
         </div>

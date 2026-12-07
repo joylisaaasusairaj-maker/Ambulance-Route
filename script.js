@@ -3,24 +3,39 @@
 
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
+  const app = document.querySelector(".app");
   const overlay = document.getElementById("game-overlay");
   const startButton = document.getElementById("start-button");
+  const destinationNameDisplay = document.getElementById("destination-name");
+  const destinationMapName = document.getElementById("destination-map-name");
+  const menuDestination = document.getElementById("menu-destination");
+  const menuTimeWindow = document.getElementById("menu-time-window");
+  const menuLevelCode = document.getElementById("menu-level-code");
+  const missionLabel = document.getElementById("mission-label");
   const timerDisplay = document.getElementById("timer");
   const distanceDisplay = document.getElementById("distance");
   const progressBar = document.getElementById("progress-bar");
   const progressValue = document.getElementById("progress-value");
   const toast = document.getElementById("toast");
-  const overlayTitle = document.getElementById("overlay-title");
-  const overlayEyebrow = document.getElementById("overlay-eyebrow");
-  const overlayDescription = document.getElementById("overlay-description");
+  const soundToggle = document.getElementById("sound-toggle");
+  const soundStatus = document.getElementById("sound-status");
+  const soundVolumeInput = document.getElementById("sound-volume");
+  const volumeValue = document.getElementById("volume-value");
 
   const WIDTH = 1200;
   const HEIGHT = 700;
   const roadXs = [110, 360, 610, 860, 1110];
   const roadYs = [110, 350, 590];
-  const start = { x: 110, y: 590 };
-  const destination = { x: 1110, y: 110 };
-  const initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
+  const levels = [
+    { name: "Downtown Dash", start: { x: 110, y: 590 }, destination: { x: 1110, y: 110 }, destinationName: "St. Mary's Hospital", mapLabel: "ST. MARY'S", seconds: 75 },
+    { name: "Riverside Rescue", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Riverside Clinic", mapLabel: "RIVERSIDE", seconds: 68 },
+    { name: "Westside Urgent", start: { x: 110, y: 110 }, destination: { x: 860, y: 590 }, destinationName: "Westside Trauma Centre", mapLabel: "WESTSIDE", seconds: 65 }
+  ];
+  let selectedLevel = 0;
+  let start = levels[selectedLevel].start;
+  let destination = levels[selectedLevel].destination;
+  let destinationName = levels[selectedLevel].destinationName;
+  let initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
   const traffic = [];
   const buildings = [];
   const player = { x: start.x, y: start.y, axis: "horizontal", direction: "right", requested: "right", distance: 0 };
@@ -38,6 +53,9 @@
   let hitCooldown = 0;
   let toastTimer = 0;
   let frameHandle = 0;
+  let soundEnabled = false;
+  let soundVolume = Number(soundVolumeInput.value) / 100;
+  let audioContext = null;
 
   function resizeCanvas() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -418,6 +436,101 @@
     toastTimer = 1.7;
   }
 
+  function clearToast() {
+    toastTimer = 0;
+    toast.textContent = "";
+    toast.classList.remove("visible");
+  }
+
+  function formatTime(seconds) {
+    return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
+  function updateLevelMenu() {
+    const level = levels[selectedLevel];
+    menuLevelCode.textContent = `CALL ${String(selectedLevel + 1).padStart(2, "0")}`;
+    menuDestination.textContent = level.destinationName;
+    menuTimeWindow.textContent = formatTime(level.seconds);
+    missionLabel.textContent = `EMERGENCY RESPONSE · MISSION ${String(selectedLevel + 1).padStart(2, "0")}`;
+    document.getElementById("selected-level-name").textContent = level.name;
+    destinationNameDisplay.textContent = level.destinationName;
+    destinationMapName.textContent = level.mapLabel;
+    canvas.setAttribute("aria-label", `Top-down city map. Use the arrow keys or WASD to drive the ambulance to ${level.destinationName}.`);
+
+    document.querySelectorAll("[data-level-card]").forEach((card) => {
+      const selected = Number(card.dataset.levelCard) === selectedLevel;
+      card.classList.toggle("is-selected", selected);
+      card.querySelector(".level-selection-label").textContent = selected ? "SELECTED" : "AVAILABLE";
+      const button = card.querySelector(".level-select-button");
+      button.setAttribute("aria-pressed", String(selected));
+      button.innerHTML = selected ? 'Selected <span aria-hidden="true">✓</span>' : 'Select route <span aria-hidden="true">→</span>';
+    });
+  }
+
+  function setLevel(index) {
+    selectedLevel = index;
+    start = levels[index].start;
+    destination = levels[index].destination;
+    destinationName = levels[index].destinationName;
+    initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
+    remaining = levels[index].seconds;
+    player.x = start.x;
+    player.y = start.y;
+    player.axis = "horizontal";
+    player.direction = "right";
+    player.requested = "right";
+    updateLevelMenu();
+    updateHud();
+    draw(performance.now());
+  }
+
+  function showMenuScreen(name) {
+    document.querySelectorAll("[data-menu-screen]").forEach((screen) => {
+      screen.classList.toggle("is-active", screen.dataset.menuScreen === name);
+    });
+    app.classList.toggle("is-menu-mode", ["home", "levels", "instructions", "settings"].includes(name));
+    overlay.classList.remove("is-hidden");
+  }
+
+  function updateSoundControls() {
+    soundStatus.textContent = soundEnabled ? "On" : "Off";
+    soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    soundToggle.classList.toggle("is-on", soundEnabled);
+    volumeValue.value = `${Math.round(soundVolume * 100)}%`;
+  }
+
+  function playTone(frequency, duration, waveform = "sine", delay = 0) {
+    if (!soundEnabled || soundVolume === 0) return;
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      soundEnabled = false;
+      updateSoundControls();
+      showToast("Audio is not available in this browser.");
+      return;
+    }
+    if (!audioContext) audioContext = new AudioContextConstructor();
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch(() => {
+        soundEnabled = false;
+        updateSoundControls();
+        showToast("Audio could not be started.");
+      });
+    }
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const startAt = audioContext.currentTime + delay;
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(frequency, startAt);
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, soundVolume * 0.12), startAt + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(startAt);
+    oscillator.stop(startAt + duration);
+  }
+
   function updateHud() {
     const distance = Math.abs(destination.x - player.x) + Math.abs(destination.y - player.y);
     const progress = Math.max(0, Math.min(100, Math.round((1 - distance / initialDistance) * 100)));
@@ -425,29 +538,39 @@
     progressBar.style.width = `${progress}%`;
     progressValue.textContent = `${progress}%`;
     const seconds = Math.max(0, Math.ceil(remaining));
-    timerDisplay.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    timerDisplay.textContent = formatTime(seconds);
     timerDisplay.classList.toggle("time-critical", seconds <= 15);
   }
 
   function finish(won) {
     running = false;
-    overlayTitle.innerHTML = won ? "Patient <span>delivered.</span>" : "Time <span>is up.</span>";
-    overlayEyebrow.textContent = won ? "MISSION COMPLETE · WELL DONE" : "DISPATCH CALL · TRY AGAIN";
-    overlayDescription.textContent = won
-      ? "You made it to St. Mary's. Your quick response made all the difference."
-      : "The route took too long. Reset and try a faster route to the hospital.";
-    startButton.innerHTML = `${won ? "Run it again" : "Try again"} <span aria-hidden="true">→</span>`;
-    overlay.classList.remove("is-hidden");
+    cancelAnimationFrame(frameHandle);
+    clearToast();
+    document.getElementById("result-kicker").textContent = won ? "MISSION COMPLETE · WELL DONE" : "DISPATCH CALL · TRY AGAIN";
+    document.getElementById("result-title").innerHTML = won ? "Patient <span>delivered.</span>" : "Time <span>is up.</span>";
+    document.getElementById("result-description").textContent = won
+      ? `You reached ${destinationName}. Your quick response made all the difference.`
+      : `The route took too long. Reset and try a faster route to ${destinationName}.`;
+    document.getElementById("result-retry").innerHTML = `${won ? "Run it again" : "Try again"} <span aria-hidden="true">→</span>`;
+    document.getElementById("result-emblem").textContent = won ? "✚" : "◷";
+    playTone(won ? 720 : 220, 0.2);
+    if (won) playTone(940, 0.24, "sine", 0.16);
+    showMenuScreen("result");
   }
 
   function startGame() {
+    clearToast();
+    start = levels[selectedLevel].start;
+    destination = levels[selectedLevel].destination;
+    destinationName = levels[selectedLevel].destinationName;
+    initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
     player.x = start.x;
     player.y = start.y;
     player.axis = "horizontal";
     player.direction = "right";
     player.requested = "right";
     player.distance = 0;
-    remaining = 75;
+    remaining = levels[selectedLevel].seconds;
     hitCooldown = 0;
     traffic.forEach((car, index) => {
       if (car.axis === "horizontal") {
@@ -458,11 +581,47 @@
     });
     running = true;
     lastFrame = performance.now();
+    app.classList.remove("is-menu-mode");
     overlay.classList.add("is-hidden");
     updateHud();
+    playTone(560, 0.1);
+    playTone(760, 0.14, "sine", 0.11);
     cancelAnimationFrame(frameHandle);
     frameHandle = requestAnimationFrame(loop);
     canvas.focus({ preventScroll: true });
+  }
+
+  function pauseGame() {
+    if (!running) return;
+    running = false;
+    cancelAnimationFrame(frameHandle);
+    clearToast();
+    showMenuScreen("pause");
+  }
+
+  function resumeGame() {
+    if (running) return;
+    overlay.classList.add("is-hidden");
+    app.classList.remove("is-menu-mode");
+    running = true;
+    lastFrame = performance.now();
+    frameHandle = requestAnimationFrame(loop);
+    canvas.focus({ preventScroll: true });
+  }
+
+  function exitToMainMenu() {
+    running = false;
+    cancelAnimationFrame(frameHandle);
+    clearToast();
+    player.x = start.x;
+    player.y = start.y;
+    player.axis = "horizontal";
+    player.direction = "right";
+    player.requested = "right";
+    remaining = levels[selectedLevel].seconds;
+    updateHud();
+    showMenuScreen("home");
+    draw(performance.now());
   }
 
   function tryTurn() {
@@ -534,11 +693,18 @@
     player.distance += speed * delta;
     if (hitCooldown === 0) {
       const position = getPlayerPosition();
-      const collision = traffic.some((car) => Math.abs(car.x - position.x) < 29 && Math.abs(car.y - position.y) < 25);
+      const collision = traffic.some((car) => {
+        const distanceX = Math.abs(car.x - position.x);
+        const distanceY = Math.abs(car.y - position.y);
+        if (car.axis !== player.axis) return distanceX < 31 && distanceY < 30;
+        if (player.axis === "horizontal") return distanceX < 41 && distanceY < 12;
+        return distanceX < 12 && distanceY < 41;
+      });
       if (collision) {
         hitCooldown = 1.1;
         remaining = Math.max(0, remaining - 3);
         showToast("Traffic delay  ·  −3 seconds");
+        playTone(190, 0.18, "triangle");
       }
     }
 
@@ -585,8 +751,32 @@
   });
 
   startButton.addEventListener("click", startGame);
+  document.getElementById("start-selected").addEventListener("click", startGame);
+  document.getElementById("instructions-play").addEventListener("click", startGame);
+  document.getElementById("resume-button").addEventListener("click", resumeGame);
+  document.getElementById("pause-button").addEventListener("click", pauseGame);
+  document.getElementById("exit-to-menu").addEventListener("click", exitToMainMenu);
+  document.getElementById("result-retry").addEventListener("click", startGame);
+  document.getElementById("result-menu").addEventListener("click", exitToMainMenu);
+  document.querySelectorAll("[data-open-screen]").forEach((button) => {
+    button.addEventListener("click", () => showMenuScreen(button.dataset.openScreen));
+  });
+  document.querySelectorAll("[data-select-level]").forEach((button) => {
+    button.addEventListener("click", () => setLevel(Number(button.dataset.selectLevel)));
+  });
+  soundToggle.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    updateSoundControls();
+    if (soundEnabled) playTone(640, 0.1);
+  });
+  soundVolumeInput.addEventListener("input", () => {
+    soundVolume = Number(soundVolumeInput.value) / 100;
+    updateSoundControls();
+  });
   window.addEventListener("resize", resizeCanvas);
   createCity();
   resizeCanvas();
+  updateLevelMenu();
+  updateSoundControls();
   updateHud();
 })();
