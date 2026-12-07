@@ -52,7 +52,7 @@
   const MAX_LANE_SHIFT = 13;
   const levels = [
     { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 120, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
-    { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 68, cityTraffic: true, trafficLimit: 76, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.25, trafficSpawnInterval: [2.5, 4.5] },
+    { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 60, cityTraffic: true, trafficLimit: 80, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.4, trafficSpawnInterval: [2.2, 3.8], trafficSpawnClearance: 200 },
     { name: "Westside Urgent", start: { x: 110, y: 110 }, destination: { x: 860, y: 590 }, destinationName: "Westside Trauma Centre", mapLabel: "WESTSIDE", seconds: 65 }
   ];
   const GAME_STATES = Object.freeze({
@@ -244,7 +244,8 @@
   function isSafeTrafficSpawn(vehicle) {
     const coordinate = vehicle.axis === "horizontal" ? vehicle.x : vehicle.y;
     const playerPosition = getPlayerPosition();
-    if (Math.hypot(vehicle.x - playerPosition.x, vehicle.y - playerPosition.y) < TRAFFIC_SPAWN_CLEARANCE + vehicle.width / 2) {
+    const spawnClearance = levels[selectedLevel].trafficSpawnClearance || TRAFFIC_SPAWN_CLEARANCE;
+    if (Math.hypot(vehicle.x - playerPosition.x, vehicle.y - playerPosition.y) < spawnClearance + vehicle.width / 2) {
       return false;
     }
     const vehicleBounds = getCollisionBounds(
@@ -1204,7 +1205,7 @@
     readyInstructions.textContent = levels[selectedLevel].trainingRoad
       ? "Two-lane road: ↑/W accelerate, ↓/S brake, ←/A or →/D steer. Stay in lane and avoid traffic; collisions cost 3 seconds."
       : (levels[selectedLevel].cityTraffic
-        ? "Four-lane city grid: watch signals, steer around traffic, and watch for buses and trucks. Collisions cost 3 seconds."
+        ? "Steer through tight lanes and brake for congestion. Watch signals, buses, and trucks; collisions cost 3 seconds."
         : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds.");
     updateHud();
     setGameState(GAME_STATES.READY, "ready");
