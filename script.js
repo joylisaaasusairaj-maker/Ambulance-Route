@@ -57,7 +57,7 @@
   const levels = [
     { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 120, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
     { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 60, cityTraffic: true, trafficLimit: 80, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.4, trafficSpawnInterval: [2.2, 3.8], trafficSpawnClearance: 200 },
-    { name: "Emergency Rush", start: { x: 110, y: 590 }, destination: { x: 860, y: 110 }, destinationName: "Riverside Emergency Center", mapLabel: "RIVERSIDE", seconds: 45, cityTraffic: true, emergencyRush: true, trafficLimit: 90, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.55, trafficSpawnInterval: [1.8, 2.8], trafficSpawnClearance: 230 }
+    { name: "Emergency Rush", start: { x: 110, y: 590 }, destination: { x: 860, y: 110 }, destinationName: "Riverside Emergency Center", mapLabel: "RIVERSIDE", seconds: 38, cityTraffic: true, emergencyRush: true, trafficLimit: 88, initialTrafficPerLane: 1, trafficSpeedMultiplier: 1.65, trafficSpawnInterval: [1.6, 2.4], trafficSpawnClearance: 230 }
   ];
   function loadHighestUnlockedLevelIndex() {
     try {
@@ -250,6 +250,8 @@
       width: spec.width,
       height: spec.height,
       speed: randomBetween(...(level.trafficSpeed || spec.speed)) * (level.trafficSpeedMultiplier || 1),
+      speedPhase: level.emergencyRush ? randomBetween(0, Math.PI * 2) : 0,
+      speedWaveRate: level.emergencyRush ? randomBetween(0.7, 1.7) : 0,
       color: spec.colors[Math.floor(Math.random() * spec.colors.length)],
       cargoColor: type === "truck" ? ["#d4c7a6", "#9aa7a2", "#b8a283"][Math.floor(Math.random() * 3)] : null
     };
@@ -1305,7 +1307,7 @@
     readyInstructions.textContent = levels[selectedLevel].trainingRoad
       ? "Two-lane road: ↑/W accelerate, ↓/S brake, ←/A or →/D steer. Stay in lane and avoid traffic; collisions cost 3 seconds."
       : (levels[selectedLevel].emergencyRush
-        ? "Follow four tight turns to Riverside Emergency Center. Use ←/→ to turn, ↑ to accelerate, and ↓ to brake; watch flashing beacons, heavy traffic, and roadwork barriers."
+        ? "Follow four tight turns to Riverside Emergency Center. Accelerate between junctions, brake before turns, and steer through faster stop-go traffic and roadwork barriers."
         : (levels[selectedLevel].cityTraffic
           ? "Steer through tight lanes and brake for congestion. Watch signals, buses, and trucks; collisions cost 3 seconds."
           : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds."));
@@ -1412,7 +1414,11 @@
     for (let index = traffic.length - 1; index >= 0; index -= 1) {
       const vehicle = traffic[index];
       const coordinateKey = vehicle.axis === "horizontal" ? "x" : "y";
-      vehicle[coordinateKey] += vehicle.direction * vehicle.speed * delta;
+      const speedVariation = level.emergencyRush
+        ? 0.975 + 0.1 * Math.sin(vehicle.speedPhase)
+        : 1;
+      if (level.emergencyRush) vehicle.speedPhase += delta * vehicle.speedWaveRate;
+      vehicle[coordinateKey] += vehicle.direction * vehicle.speed * speedVariation * delta;
       const coordinate = vehicle[coordinateKey];
       const hasExited = vehicle.direction > 0
         ? coordinate - vehicle.width / 2 > vehicle.lane.length
