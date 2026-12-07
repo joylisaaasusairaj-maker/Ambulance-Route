@@ -58,7 +58,7 @@
     { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 120, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
     { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 60, cityTraffic: true, trafficLimit: 80, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.4, trafficSpawnInterval: [2.2, 3.8], trafficSpawnClearance: 200 },
     { name: "Emergency Rush", start: { x: 110, y: 590 }, destination: { x: 860, y: 110 }, destinationName: "Riverside Emergency Center", mapLabel: "RIVERSIDE", seconds: 38, cityTraffic: true, emergencyRush: true, trafficLimit: 88, initialTrafficPerLane: 1, trafficSpeedMultiplier: 1.65, trafficSpawnInterval: [1.6, 2.4], trafficSpawnClearance: 230 },
-    { name: "Harbor Run", start: { x: 1110, y: 110 }, destination: { x: 360, y: 590 }, destinationName: "Harbor Medical Center", mapLabel: "HARBOR", seconds: 34, cityTraffic: true, finalRoute: true, trafficLimit: 84, initialTrafficPerLane: 1, trafficSpeedMultiplier: 1.55, trafficSpawnInterval: [1.7, 2.5], trafficSpawnClearance: 230 }
+    { name: "Critical Mission", start: { x: 1110, y: 110 }, destination: { x: 360, y: 590 }, destinationName: "Central Trauma Center", mapLabel: "TRAUMA", seconds: 30, cityTraffic: true, finalRoute: true, criticalMission: true, trafficLimit: 96, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.82, trafficSpawnInterval: [1.15, 1.7], trafficSpawnClearance: 210 }
   ];
   function loadHighestUnlockedLevelIndex() {
     try {
@@ -221,6 +221,12 @@
     const level = levels[selectedLevel];
     if (level.trainingRoad) return Math.random() < 0.8 ? "car" : "van";
     const choice = Math.random();
+    if (level.criticalMission) {
+      if (choice < 0.12) return "car";
+      if (choice < 0.3) return "van";
+      if (choice < 0.64) return "truck";
+      return "bus";
+    }
     if (level.emergencyRush) {
       if (choice < 0.2) return "car";
       if (choice < 0.43) return "van";
@@ -251,8 +257,8 @@
       width: spec.width,
       height: spec.height,
       speed: randomBetween(...(level.trafficSpeed || spec.speed)) * (level.trafficSpeedMultiplier || 1),
-      speedPhase: level.emergencyRush ? randomBetween(0, Math.PI * 2) : 0,
-      speedWaveRate: level.emergencyRush ? randomBetween(0.7, 1.7) : 0,
+      speedPhase: level.emergencyRush || level.criticalMission ? randomBetween(0, Math.PI * 2) : 0,
+      speedWaveRate: level.emergencyRush || level.criticalMission ? randomBetween(0.7, 1.7) : 0,
       color: spec.colors[Math.floor(Math.random() * spec.colors.length)],
       cargoColor: type === "truck" ? ["#d4c7a6", "#9aa7a2", "#b8a283"][Math.floor(Math.random() * 3)] : null
     };
@@ -386,15 +392,51 @@
     }
   }
 
+  function drawShippingContainer(x, y, width, height, color) {
+    ctx.fillStyle = "rgba(7,15,20,.4)";
+    ctx.fillRect(x + 2, y + 3, width, height);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, width, height);
+    ctx.strokeStyle = "rgba(217,231,226,.45)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
+    ctx.strokeStyle = "rgba(12,26,32,.4)";
+    for (let ribX = x + 5; ribX < x + width - 2; ribX += 5) {
+      ctx.beginPath();
+      ctx.moveTo(ribX, y + 3);
+      ctx.lineTo(ribX, y + height - 3);
+      ctx.stroke();
+    }
+  }
+
+  function drawCriticalYard(block) {
+    ctx.fillStyle = "#263740";
+    roundedRect(block.x, block.y, block.width, block.height, 3);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(154,190,197,.35)";
+    ctx.setLineDash([4, 4]);
+    ctx.strokeRect(block.x + 3, block.y + 3, block.width - 6, block.height - 6);
+    ctx.setLineDash([]);
+
+    const containerWidth = (block.width - 15) / 2;
+    const containerHeight = (block.height - 18) / 2;
+    drawShippingContainer(block.x + 4, block.y + 4, containerWidth, containerHeight, "#b95943");
+    drawShippingContainer(block.x + 7 + containerWidth, block.y + 4, containerWidth, containerHeight, "#537d87");
+    drawShippingContainer(block.x + 4, block.y + 10 + containerHeight, containerWidth, containerHeight, "#bd8a4b");
+    drawShippingContainer(block.x + 7 + containerWidth, block.y + 10 + containerHeight, containerWidth, containerHeight, "#50636e");
+  }
+
   function drawGround() {
-    if (levels[selectedLevel].trainingRoad) {
+    const level = levels[selectedLevel];
+    const criticalMission = level.criticalMission;
+    if (level.trainingRoad) {
       drawTrainingGround();
       return;
     }
 
-    ctx.fillStyle = "#a9b99a";
+    ctx.fillStyle = criticalMission ? "#1b2b35" : "#a9b99a";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.fillStyle = "rgba(239,239,209,.1)";
+    ctx.fillStyle = criticalMission ? "rgba(148,185,197,.08)" : "rgba(239,239,209,.1)";
     for (let x = 14; x < WIDTH; x += 44) {
       for (let y = 16 + (x % 3) * 7; y < HEIGHT; y += 45) {
         ctx.fillRect(x, y, 2, 2);
@@ -403,6 +445,10 @@
 
     buildings.forEach((block) => {
       if (block.park) {
+        if (criticalMission) {
+          drawCriticalYard(block);
+          return;
+        }
         roundedRect(block.x, block.y, block.width, block.height, 7);
         ctx.fillStyle = "#92aa82";
         ctx.fill();
@@ -423,7 +469,9 @@
         ctx.fill();
         return;
       }
-      const shades = ["#c5c0ae", "#b9c1b2", "#d0c3aa", "#b6c2b1"];
+      const shades = criticalMission
+        ? ["#344955", "#3c515d", "#405461", "#304550"]
+        : ["#c5c0ae", "#b9c1b2", "#d0c3aa", "#b6c2b1"];
       ctx.fillStyle = "rgba(43,57,51,.23)";
       roundedRect(block.x + 3, block.y + 5, block.width, block.height, 5);
       ctx.fill();
@@ -436,7 +484,7 @@
       ctx.stroke();
       ctx.fillStyle = "rgba(76,88,77,.36)";
       ctx.fillRect(block.x + 8, block.y + 8, block.width - 16, 3);
-      ctx.fillStyle = "rgba(113,131,117,.5)";
+      ctx.fillStyle = criticalMission ? "rgba(220,169,100,.62)" : "rgba(113,131,117,.5)";
       for (let wx = block.x + 10; wx < block.x + block.width - 8; wx += 15) {
         for (let wy = block.y + 17; wy < block.y + block.height - 7; wy += 13) {
           ctx.fillRect(wx, wy, 5, 4);
@@ -459,14 +507,16 @@
   }
 
   function drawRoads() {
-    if (levels[selectedLevel].trainingRoad) {
-      const roadY = levels[selectedLevel].start.y;
-      ctx.fillStyle = "#c5c1ad";
+    const level = levels[selectedLevel];
+    const criticalMission = level.criticalMission;
+    if (level.trainingRoad) {
+      const roadY = level.start.y;
+      ctx.fillStyle = criticalMission ? "#69777b" : "#c5c1ad";
       ctx.fillRect(0, roadY - 48, WIDTH, 96);
       ctx.fillStyle = "#ebe3ce";
       ctx.fillRect(0, roadY - 35, WIDTH, 3);
       ctx.fillRect(0, roadY + 32, WIDTH, 3);
-      ctx.fillStyle = "#3e4b50";
+      ctx.fillStyle = criticalMission ? "#202f38" : "#3e4b50";
       ctx.fillRect(0, roadY - 32, WIDTH, 64);
       ctx.strokeStyle = "rgba(232,236,222,.78)";
       ctx.lineWidth = 2;
@@ -494,7 +544,7 @@
     roadXs.forEach((x) => ctx.fillRect(x - 44, 0, 88, HEIGHT));
     roadYs.forEach((y) => ctx.fillRect(0, y - 44, WIDTH, 88));
 
-    ctx.strokeStyle = "rgba(92,99,94,.42)";
+    ctx.strokeStyle = criticalMission ? "rgba(123,158,168,.32)" : "rgba(92,99,94,.42)";
     ctx.lineWidth = 1;
     roadXs.forEach((x) => {
       for (let y = 12; y < HEIGHT; y += 24) {
@@ -520,7 +570,7 @@
     ctx.save();
     ctx.setLineDash([12, 12]);
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "rgba(232,236,222,.57)";
+    ctx.strokeStyle = criticalMission ? "rgba(191,218,219,.64)" : "rgba(232,236,222,.57)";
     roadXs.forEach((x) => {
       [-21, 21].forEach((offset) => {
         ctx.beginPath();
@@ -539,7 +589,7 @@
     });
     ctx.restore();
 
-    ctx.strokeStyle = "#e7c86d";
+    ctx.strokeStyle = criticalMission ? "#f29d58" : "#e7c86d";
     ctx.lineWidth = 2;
     roadXs.forEach((x) => {
       [-3, 3].forEach((offset) => {
@@ -560,9 +610,9 @@
 
     roadXs.forEach((x) => {
       roadYs.forEach((y) => {
-        ctx.fillStyle = "#3e4b50";
+        ctx.fillStyle = criticalMission ? "#202f38" : "#3e4b50";
         ctx.fillRect(x - 44, y - 44, 88, 88);
-        ctx.fillStyle = "rgba(236,238,222,.72)";
+        ctx.fillStyle = criticalMission ? "rgba(192,219,224,.78)" : "rgba(236,238,222,.72)";
         for (let stripe = -3; stripe <= 3; stripe += 1) {
           ctx.fillRect(x - 38 + stripe * 11, y - 53, 5, 9);
           ctx.fillRect(x - 38 + stripe * 11, y + 44, 5, 9);
@@ -574,6 +624,40 @@
         ctx.fillRect(x - 43, y + 43, 86, 2);
         ctx.fillRect(x - 45, y - 43, 2, 86);
         ctx.fillRect(x + 43, y - 43, 2, 86);
+      });
+    });
+    if (criticalMission) drawCriticalLaneMarkings();
+  }
+
+  function drawCriticalLaneArrow(x, y, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.strokeStyle = "rgba(187,221,222,.78)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(1, -4);
+    ctx.moveTo(6, 0);
+    ctx.lineTo(1, 4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCriticalLaneMarkings() {
+    const horizontalMidpoints = roadXs.slice(0, -1).map((x, index) => (x + roadXs[index + 1]) / 2);
+    const verticalMidpoints = roadYs.slice(0, -1).map((y, index) => (y + roadYs[index + 1]) / 2);
+    roadYs.forEach((y) => {
+      horizontalMidpoints.forEach((x) => {
+        drawCriticalLaneArrow(x, y - 30, Math.PI);
+        drawCriticalLaneArrow(x, y + 30, 0);
+      });
+    });
+    roadXs.forEach((x) => {
+      verticalMidpoints.forEach((y) => {
+        drawCriticalLaneArrow(x - 30, y, Math.PI / 2);
+        drawCriticalLaneArrow(x + 30, y, -Math.PI / 2);
       });
     });
   }
@@ -642,8 +726,19 @@
     ctx.restore();
   }
 
-  function drawEmergencyRoadside(time) {
-    const hazards = [
+  function drawEmergencyRoadside(time, criticalMission = false) {
+    const hazards = criticalMission ? [
+      { x: 235, y: 62, rotation: 0 },
+      { x: 485, y: 638, rotation: 0 },
+      { x: 735, y: 62, rotation: 0 },
+      { x: 985, y: 638, rotation: 0 },
+      { x: 62, y: 230, rotation: Math.PI / 2 },
+      { x: 1138, y: 470, rotation: Math.PI / 2 },
+      { x: 312, y: 470, rotation: Math.PI / 2 },
+      { x: 888, y: 230, rotation: Math.PI / 2 },
+      { x: 485, y: 302, rotation: 0 },
+      { x: 735, y: 398, rotation: 0 }
+    ] : [
       { x: 235, y: 638, rotation: 0 },
       { x: 312, y: 470, rotation: Math.PI / 2 },
       { x: 485, y: 302, rotation: 0 },
@@ -663,11 +758,60 @@
     });
   }
 
+  function drawCriticalRain(time) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(164,198,207,.2)";
+    ctx.lineWidth = 1;
+    for (let streak = 0; streak < 46; streak += 1) {
+      const x = (streak * 179 + time * 0.07) % WIDTH;
+      const y = (streak * 97 + time * 0.22) % HEIGHT;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 4, y + 10);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawCityDetails(time = 0) {
     const level = levels[selectedLevel];
     if (level.trainingRoad) return;
     const horizontalMidpoints = roadXs.slice(0, -1).map((x, index) => (x + roadXs[index + 1]) / 2);
     const verticalMidpoints = roadYs.slice(0, -1).map((y, index) => (y + roadYs[index + 1]) / 2);
+    if (level.criticalMission) {
+      roadYs.forEach((y, row) => {
+        horizontalMidpoints.forEach((x, column) => {
+          if ((row + column) % 3 !== 1) {
+            const obstacleY = y + ((row + column) % 2 === 0 ? -49 : 49);
+            drawRoadsideBarrier(x, obstacleY);
+            drawTrafficCone(x - 23, obstacleY);
+            drawTrafficCone(x + 23, obstacleY);
+          }
+        });
+      });
+      roadXs.forEach((x, column) => {
+        verticalMidpoints.forEach((y, row) => {
+          if ((column + row) % 2 === 0) {
+            const obstacleX = x + (column % 2 === 0 ? -49 : 49);
+            ctx.save();
+            ctx.translate(obstacleX, y);
+            ctx.rotate(Math.PI / 2);
+            drawRoadsideBarrier(0, 0);
+            ctx.restore();
+            drawTrafficCone(obstacleX, y - 22);
+            drawEmergencyBeacon(obstacleX, y + 12, time, column + row);
+          }
+        });
+      });
+      roadYs.forEach((y, row) => {
+        roadXs.forEach((x, column) => {
+          drawTrafficSignal(x + (column % 2 === 0 ? -49 : 49), y + (row % 2 === 0 ? -49 : 49));
+        });
+      });
+      drawEmergencyRoadside(time, true);
+      drawCriticalRain(time);
+      return;
+    }
     roadYs.forEach((y, row) => {
       horizontalMidpoints.forEach((x, column) => {
         if (level.cityTraffic && (row + column) % 2 === 0) {
@@ -1108,7 +1252,7 @@
     missionLabel.textContent = `EMERGENCY RESPONSE · MISSION ${String(selectedLevel + 1).padStart(2, "0")}`;
     document.getElementById("area-map-name").textContent = level.trainingRoad
       ? "TRAINING ROAD"
-      : (level.finalRoute ? "HARBOR DISTRICT" : (level.emergencyRush ? "EMERGENCY CORRIDOR" : (level.cityTraffic ? "CITY CENTER" : "DOWNTOWN")));
+      : (level.criticalMission ? "CRITICAL RESPONSE ZONE" : (level.emergencyRush ? "EMERGENCY CORRIDOR" : (level.cityTraffic ? "CITY CENTER" : "DOWNTOWN")));
     document.getElementById("selected-level-name").textContent = level.name;
     destinationNameDisplay.textContent = level.destinationName;
     destinationMapName.textContent = level.mapLabel;
@@ -1316,11 +1460,13 @@
     readyDescription.textContent = `Reach ${destinationName} within ${formatTime(remaining)}.`;
     readyInstructions.textContent = levels[selectedLevel].trainingRoad
       ? "Two-lane road: ↑/W accelerate, ↓/S brake, ←/A or →/D steer. Stay in lane and avoid traffic; collisions cost 3 seconds."
-      : (levels[selectedLevel].emergencyRush
-        ? "Follow four tight turns to Riverside Emergency Center. Accelerate between junctions, brake before turns, and steer through faster stop-go traffic and roadwork barriers."
-        : (levels[selectedLevel].cityTraffic
-          ? "Steer through tight lanes and brake for congestion. Watch signals, buses, and trucks; collisions cost 3 seconds."
-          : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds."));
+      : (levels[selectedLevel].criticalMission
+        ? "Critical response: follow four turns through dense, fast traffic. Watch for roadworks, flashing detours, buses, and trucks; brake before junctions. Collisions cost 3 seconds."
+        : (levels[selectedLevel].emergencyRush
+          ? "Follow four tight turns to Riverside Emergency Center. Accelerate between junctions, brake before turns, and steer through faster stop-go traffic and roadwork barriers."
+          : (levels[selectedLevel].cityTraffic
+            ? "Steer through tight lanes and brake for congestion. Watch signals, buses, and trucks; collisions cost 3 seconds."
+            : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds.")));
     updateHud();
     setGameState(GAME_STATES.READY, "ready");
   }
@@ -1424,10 +1570,10 @@
     for (let index = traffic.length - 1; index >= 0; index -= 1) {
       const vehicle = traffic[index];
       const coordinateKey = vehicle.axis === "horizontal" ? "x" : "y";
-      const speedVariation = level.emergencyRush
-        ? 0.975 + 0.1 * Math.sin(vehicle.speedPhase)
-        : 1;
-      if (level.emergencyRush) vehicle.speedPhase += delta * vehicle.speedWaveRate;
+      const speedVariation = level.criticalMission
+        ? 0.92 + 0.18 * Math.sin(vehicle.speedPhase)
+        : (level.emergencyRush ? 0.975 + 0.1 * Math.sin(vehicle.speedPhase) : 1);
+      if (level.emergencyRush || level.criticalMission) vehicle.speedPhase += delta * vehicle.speedWaveRate;
       vehicle[coordinateKey] += vehicle.direction * vehicle.speed * speedVariation * delta;
       const coordinate = vehicle[coordinateKey];
       const hasExited = vehicle.direction > 0
