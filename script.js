@@ -14,6 +14,7 @@
   const missionLabel = document.getElementById("mission-label");
   const timerDisplay = document.getElementById("timer");
   const distanceDisplay = document.getElementById("distance");
+  const speedDisplay = document.getElementById("speed");
   const progressBar = document.getElementById("progress-bar");
   const progressValue = document.getElementById("progress-value");
   const toast = document.getElementById("toast");
@@ -29,6 +30,12 @@
   const AMBULANCE_COLLISION_SIZE = Object.freeze({ length: 52, width: 22 });
   const SAME_LANE_COLLISION_TOLERANCE = 12;
   const COLLISION_GRACE_PERIOD = 1.25;
+  const MAX_SPEED = 210;
+  const ACCELERATION = 135;
+  const BRAKING = 280;
+  const COAST_DECELERATION = 24;
+  const STEERING_RESPONSE = 8;
+  const MAX_LANE_SHIFT = 13;
   const levels = [
     { name: "Downtown Dash", start: { x: 110, y: 590 }, destination: { x: 1110, y: 110 }, destinationName: "St. Mary's Hospital", mapLabel: "ST. MARY'S", seconds: 75 },
     { name: "Riverside Rescue", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Riverside Clinic", mapLabel: "RIVERSIDE", seconds: 68 },
@@ -41,7 +48,19 @@
   let initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
   const traffic = [];
   const buildings = [];
-  const player = { x: start.x, y: start.y, axis: "horizontal", direction: "right", requested: "right", distance: 0 };
+  const player = {
+    x: start.x,
+    y: start.y,
+    axis: "horizontal",
+    direction: "right",
+    angle: 0,
+    speed: 0,
+    steering: 0,
+    lateralOffset: 0,
+    turnRequest: 0,
+    turnLock: null
+  };
+  const controls = { left: false, right: false, accelerate: false, brake: false };
   const directions = {
     up: { x: 0, y: -1, axis: "vertical" },
     down: { x: 0, y: 1, axis: "vertical" },
@@ -49,6 +68,7 @@
     right: { x: 1, y: 0, axis: "horizontal" }
   };
   const trafficColors = ["#e9b46b", "#7098ad", "#a9b5b1", "#d78068", "#697b84"];
+  const directionAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 
   let running = false;
   let remaining = 75;
@@ -392,14 +412,13 @@
 
   function drawAmbulance(time) {
     const position = getPlayerPosition();
-    const rotations = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
     const length = 50;
     const width = 28;
     const flash = Math.floor(time / 160) % 2 === 0;
 
     ctx.save();
     ctx.translate(position.x, position.y);
-    ctx.rotate(rotations[player.direction]);
+    ctx.rotate(player.angle);
     ctx.scale(1.16, 1.16);
 
     ctx.fillStyle = "rgba(16,26,30,.4)";
@@ -509,10 +528,13 @@
   }
 
   function getPlayerPosition() {
-    const laneOffset = 14;
+    const laneOffset = player.axis === "horizontal"
+      ? (player.direction === "right" ? 14 : -14)
+      : (player.direction === "down" ? -14 : 14);
+    const movement = directions[player.direction];
     return {
-      x: player.x + (player.axis === "vertical" ? (player.direction === "up" ? laneOffset : -laneOffset) : 0),
-      y: player.y + (player.axis === "horizontal" ? (player.direction === "right" ? laneOffset : -laneOffset) : 0)
+      x: player.x + (player.axis === "vertical" ? laneOffset + movement.y * player.lateralOffset : 0),
+      y: player.y + (player.axis === "horizontal" ? laneOffset - movement.x * player.lateralOffset : 0)
     };
   }
 
@@ -595,7 +617,7 @@
     document.getElementById("selected-level-name").textContent = level.name;
     destinationNameDisplay.textContent = level.destinationName;
     destinationMapName.textContent = level.mapLabel;
-    canvas.setAttribute("aria-label", `Top-down city map. Use the arrow keys or WASD to drive the ambulance to ${level.destinationName}.`);
+    canvas.setAttribute("aria-label", `Top-down city map. Use left and right to steer, up to accelerate, and down to brake to ${level.destinationName}.`);
 
     document.querySelectorAll("[data-level-card]").forEach((card) => {
       const selected = Number(card.dataset.levelCard) === selectedLevel;
@@ -614,14 +636,33 @@
     destinationName = levels[index].destinationName;
     initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
     remaining = levels[index].seconds;
-    player.x = start.x;
-    player.y = start.y;
-    player.axis = "horizontal";
-    player.direction = "right";
-    player.requested = "right";
+    resetPlayer(start);
     updateLevelMenu();
     updateHud();
     draw(performance.now());
+  }
+
+  function resetPlayer(position) {
+    player.x = position.x;
+    player.y = position.y;
+    player.axis = "horizontal";
+    player.direction = "right";
+    player.angle = directionAngles.right;
+    player.speed = 0;
+    player.steering = 0;
+    player.lateralOffset = 0;
+    player.turnRequest = 0;
+    player.turnLock = null;
+    clearControls();
+  }
+
+  function clearControls() {
+    controls.left = false;
+    controls.right = false;
+    controls.accelerate = false;
+    controls.brake = false;
+    player.turnRequest = 0;
+    player.steering = 0;
   }
 
   function showMenuScreen(name) {
@@ -672,9 +713,11 @@
   }
 
   function updateHud() {
-    const distance = Math.abs(destination.x - player.x) + Math.abs(destination.y - player.y);
+    const position = getPlayerPosition();
+    const distance = Math.abs(destination.x - position.x) + Math.abs(destination.y - position.y);
     const progress = Math.max(0, Math.min(100, Math.round((1 - distance / initialDistance) * 100)));
     distanceDisplay.textContent = `${(distance / 1000).toFixed(2)} km`;
+    speedDisplay.textContent = `${Math.round(player.speed * 0.48)} km/h`;
     progressBar.style.width = `${progress}%`;
     progressValue.textContent = `${progress}%`;
     const seconds = Math.max(0, Math.ceil(remaining));
@@ -684,6 +727,7 @@
 
   function finish(won) {
     running = false;
+    clearControls();
     cancelAnimationFrame(frameHandle);
     clearToast();
     document.getElementById("result-kicker").textContent = won ? "MISSION COMPLETE · WELL DONE" : "DISPATCH CALL · TRY AGAIN";
@@ -704,12 +748,7 @@
     destination = levels[selectedLevel].destination;
     destinationName = levels[selectedLevel].destinationName;
     initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
-    player.x = start.x;
-    player.y = start.y;
-    player.axis = "horizontal";
-    player.direction = "right";
-    player.requested = "right";
-    player.distance = 0;
+    resetPlayer(start);
     remaining = levels[selectedLevel].seconds;
     hitCooldown = COLLISION_GRACE_PERIOD;
     traffic.forEach((car, index) => {
@@ -734,6 +773,7 @@
   function pauseGame() {
     if (!running) return;
     running = false;
+    clearControls();
     cancelAnimationFrame(frameHandle);
     clearToast();
     showMenuScreen("pause");
@@ -753,11 +793,8 @@
     running = false;
     cancelAnimationFrame(frameHandle);
     clearToast();
-    player.x = start.x;
-    player.y = start.y;
-    player.axis = "horizontal";
-    player.direction = "right";
-    player.requested = "right";
+    resetPlayer(start);
+    hitCooldown = 0;
     remaining = levels[selectedLevel].seconds;
     updateHud();
     showMenuScreen("home");
@@ -765,30 +802,39 @@
   }
 
   function tryTurn() {
-    const desired = directions[player.requested];
-    if (desired.axis === player.axis) {
-      player.direction = player.requested;
-      return;
+    if (player.turnLock) {
+      const position = player.turnLock.axis === "horizontal" ? player.x : player.y;
+      if (Math.abs(position - player.turnLock.coordinate) > 24) player.turnLock = null;
     }
+    if (player.turnRequest === 0 || player.turnLock) return;
+
     const intersections = player.axis === "horizontal" ? roadXs : roadYs;
     const coordinate = player.axis === "horizontal" ? player.x : player.y;
     let crossing = nearest(intersections, coordinate);
-    if (Math.abs(crossing - coordinate) > 11) {
-      const movement = player.axis === "horizontal"
-        ? directions[player.direction].x
-        : directions[player.direction].y;
+    if (Math.abs(crossing - coordinate) > 12) {
+      const movement = player.axis === "horizontal" ? directions[player.direction].x : directions[player.direction].y;
       const ahead = intersections.filter((candidate) => (candidate - coordinate) * movement > 0);
       if (ahead.length === 0) return;
       crossing = nearest(ahead, coordinate);
     }
-    if (Math.abs(crossing - coordinate) <= 11) {
-      if (player.axis === "horizontal") {
-        player.x = crossing;
-      } else {
-        player.y = crossing;
-      }
-      player.axis = desired.axis;
-      player.direction = player.requested;
+    if (Math.abs(crossing - coordinate) <= 12) {
+      const turnOptions = {
+        right: { left: "up", right: "down" },
+        down: { left: "right", right: "left" },
+        left: { left: "down", right: "up" },
+        up: { left: "left", right: "right" }
+      };
+      const oldAxis = player.axis;
+      player.direction = turnOptions[player.direction][player.turnRequest < 0 ? "left" : "right"];
+      player.axis = directions[player.direction].axis;
+      if (oldAxis === "horizontal") player.x = crossing;
+      else player.y = crossing;
+      player.lateralOffset = 0;
+      player.turnRequest = 0;
+      player.turnLock = {
+        axis: player.axis,
+        coordinate: player.axis === "horizontal" ? player.x : player.y
+      };
     }
   }
 
@@ -819,18 +865,34 @@
       }
     });
 
-    tryTurn();
-    const movement = directions[player.direction];
-    const speed = 168;
-    if (player.axis === "horizontal") {
-      const nextX = player.x + movement.x * speed * delta;
-      player.x = Math.max(52, Math.min(WIDTH - 52, nextX));
+    if (controls.brake) {
+      player.speed = Math.max(0, player.speed - BRAKING * delta);
+    } else if (controls.accelerate) {
+      player.speed = Math.min(MAX_SPEED, player.speed + ACCELERATION * delta);
     } else {
-      const nextY = player.y + movement.y * speed * delta;
-      player.y = Math.max(52, Math.min(HEIGHT - 52, nextY));
+      player.speed = Math.max(0, player.speed - COAST_DECELERATION * delta);
     }
 
-    player.distance += speed * delta;
+    const steeringTarget = (controls.left ? 1 : 0) - (controls.right ? 1 : 0);
+    player.steering += (steeringTarget - player.steering) * Math.min(1, STEERING_RESPONSE * delta);
+    player.lateralOffset = Math.max(-MAX_LANE_SHIFT, Math.min(MAX_LANE_SHIFT, player.lateralOffset + player.steering * 30 * delta));
+
+    tryTurn();
+    const movement = directions[player.direction];
+    const targetAngle = directionAngles[player.direction] + player.steering * 0.08;
+    const angleDifference = ((targetAngle - player.angle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    player.angle += angleDifference * Math.min(1, delta * 10);
+    const travel = player.speed * delta;
+    if (player.axis === "horizontal") {
+      const nextX = player.x + movement.x * travel;
+      player.x = Math.max(52, Math.min(WIDTH - 52, nextX));
+      if (player.x === 52 || player.x === WIDTH - 52) player.speed = 0;
+    } else {
+      const nextY = player.y + movement.y * travel;
+      player.y = Math.max(52, Math.min(HEIGHT - 52, nextY));
+      if (player.y === 52 || player.y === HEIGHT - 52) player.speed = 0;
+    }
+
     if (hitCooldown === 0) {
       const position = getPlayerPosition();
       if (ambulanceHitsTraffic(position)) {
@@ -854,33 +916,53 @@
     if (running) frameHandle = requestAnimationFrame(loop);
   }
 
-  function setDirection(direction) {
-    if (!running) return;
-    player.requested = direction;
+  function setControl(control, isPressed) {
+    if (isPressed && !running) return;
+    controls[control] = isPressed;
+    if (isPressed && (control === "left" || control === "right")) {
+      player.turnRequest = control === "left" ? -1 : 1;
+    }
   }
 
-  const keyDirections = {
-    ArrowUp: "up", w: "up", W: "up",
-    ArrowDown: "down", s: "down", S: "down",
+  const keyControls = {
+    ArrowUp: "accelerate", w: "accelerate", W: "accelerate",
+    ArrowDown: "brake", s: "brake", S: "brake",
     ArrowLeft: "left", a: "left", A: "left",
     ArrowRight: "right", d: "right", D: "right"
   };
+  const touchControls = { up: "accelerate", down: "brake", left: "left", right: "right" };
 
   window.addEventListener("keydown", (event) => {
-    const direction = keyDirections[event.key];
-    if (!direction) return;
+    const control = keyControls[event.key];
+    if (!control) return;
     event.preventDefault();
     if (event.repeat) return;
-    setDirection(direction);
+    setControl(control, true);
   });
 
+  window.addEventListener("keyup", (event) => {
+    const control = keyControls[event.key];
+    if (!control) return;
+    event.preventDefault();
+    setControl(control, false);
+  });
+
+  window.addEventListener("blur", clearControls);
+
   document.querySelectorAll(".touch-controls button").forEach((button) => {
-    const direction = button.dataset.direction;
+    const control = touchControls[button.dataset.direction];
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
-      setDirection(direction);
+      setControl(control, true);
     });
+    const releaseControl = (event) => {
+      event.preventDefault();
+      setControl(control, false);
+    };
+    button.addEventListener("pointerup", releaseControl);
+    button.addEventListener("pointercancel", releaseControl);
+    button.addEventListener("lostpointercapture", releaseControl);
   });
 
   startButton.addEventListener("click", startGame);

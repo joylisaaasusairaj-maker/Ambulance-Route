@@ -52,6 +52,11 @@
             <span class="hud-icon" aria-hidden="true">↗</span>
             <span class="hud-copy"><small>DISTANCE</small><strong id="distance">1.49 km</strong></span>
           </div>
+          <span class="hud-separator speed-separator" aria-hidden="true"></span>
+          <div class="hud-item speed-hud">
+            <span class="hud-icon" aria-hidden="true">◉</span>
+            <span class="hud-copy"><small>SPEED</small><strong id="speed">0 km/h</strong></span>
+          </div>
           <div class="mission-progress" aria-label="Mission progress">
             <div class="progress-label"><span>ROUTE PROGRESS</span><strong id="progress-value">0%</strong></div>
             <div class="progress-track"><span id="progress-bar"></span></div>
@@ -60,7 +65,7 @@
         </div>
 
         <div class="canvas-wrap">
-          <canvas id="game-canvas" width="1200" height="700" aria-label="Top-down city map. Use the arrow keys or WASD to drive the ambulance to St. Mary's Hospital."></canvas>
+          <canvas id="game-canvas" width="1200" height="700" aria-label="Top-down city map. Use left and right to steer, up to accelerate, and down to brake."></canvas>
           <div class="map-label map-label-a"><span class="map-pin" aria-hidden="true">+</span> DOWNTOWN</div>
           <div class="map-label map-label-b"><span class="map-pin hospital-pin" aria-hidden="true">✚</span> <span id="destination-map-name">ST. MARY'S</span></div>
           <div class="game-overlay" id="game-overlay">
@@ -172,8 +177,8 @@
                   <p>Quick briefing before you answer the call.</p>
                 </div>
                 <div class="instruction-grid">
-                  <article class="instruction-item"><span class="instruction-number">01</span><div><h3>Drive the grid</h3><p>Use <kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Touch arrows are available on mobile.</p></div></article>
-                  <article class="instruction-item"><span class="instruction-number">02</span><div><h3>Turn at junctions</h3><p>Choose a direction and your ambulance will take the next intersection in that direction.</p></div></article>
+                  <article class="instruction-item"><span class="instruction-number">01</span><div><h3>Accelerate and brake</h3><p>Hold <kbd>↑</kbd>/<kbd>W</kbd> to accelerate. Hold <kbd>↓</kbd>/<kbd>S</kbd> to brake.</p></div></article>
+                  <article class="instruction-item"><span class="instruction-number">02</span><div><h3>Steer through the city</h3><p>Use <kbd>←</kbd>/<kbd>A</kbd> and <kbd>→</kbd>/<kbd>D</kbd> to steer smoothly. At junctions, your chosen turn carries through to the next road.</p></div></article>
                   <article class="instruction-item"><span class="instruction-number">03</span><div><h3>Beat the clock</h3><p>Reach the marked hospital before time runs out. Traffic collisions cost three seconds.</p></div></article>
                 </div>
                 <button class="start-button info-start-button" id="instructions-play" type="button">I'm ready — Play Game <span aria-hidden="true">→</span></button>
@@ -224,17 +229,17 @@
         <div class="game-footer">
           <div class="controls-hint">
             <span class="key-group" aria-hidden="true"><kbd>↑</kbd><span><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></span>
-            <span><strong>DRIVE</strong> use arrow keys or WASD</span>
+            <span><strong>↑ / W</strong> accelerate · <strong>↓ / S</strong> brake</span>
             <span class="hint-divider" aria-hidden="true"></span>
-            <span>Turn at <strong>intersections</strong></span>
+            <span><strong>← / A</strong> · <strong>→ / D</strong> steer</span>
           </div>
           <div class="footer-right">
             <span class="traffic-live"><span class="status-dot"></span> LIVE TRAFFIC</span>
             <div class="touch-controls" aria-label="Touch controls">
-              <button type="button" data-direction="up" aria-label="Drive up">↑</button>
-              <button type="button" data-direction="left" aria-label="Drive left">←</button>
-              <button type="button" data-direction="down" aria-label="Drive down">↓</button>
-              <button type="button" data-direction="right" aria-label="Drive right">→</button>
+              <button type="button" data-direction="up" aria-label="Accelerate">↑</button>
+              <button type="button" data-direction="left" aria-label="Steer left">←</button>
+              <button type="button" data-direction="down" aria-label="Brake">↓</button>
+              <button type="button" data-direction="right" aria-label="Steer right">→</button>
             </div>
           </div>
         </div>

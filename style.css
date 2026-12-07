@@ -130,7 +130,7 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
   .hud-copy small { font-size: 7px; letter-spacing: .6px; }
   .hud-copy strong { font-size: 10px; }
   .destination-hud { display: none; }
-  .distance-separator { display: none; }
+  .hud > .hud-separator:not(.speed-separator), .distance-hud { display: none; }
   .mission-progress { max-width: 130px; }
   .progress-label { font-size: 7px; }
   .game-footer { min-height: 47px; padding: 0 12px; }
