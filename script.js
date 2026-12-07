@@ -47,6 +47,7 @@
   let destinationName = levels[selectedLevel].destinationName;
   let initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
   const traffic = [];
+  const trafficLanes = [];
   const buildings = [];
   const player = {
     x: start.x,
@@ -67,7 +68,15 @@
     left: { x: -1, y: 0, axis: "horizontal" },
     right: { x: 1, y: 0, axis: "horizontal" }
   };
-  const trafficColors = ["#e9b46b", "#7098ad", "#a9b5b1", "#d78068", "#697b84"];
+  const TRAFFIC_LIMIT = 54;
+  const TRAFFIC_SPAWN_CLEARANCE = 150;
+  const TRAFFIC_MIN_GAP = 34;
+  const vehicleSpecs = {
+    car: { width: 40, height: 19, speed: [56, 94], colors: ["#e9b46b", "#7098ad", "#d78068", "#697b84"] },
+    van: { width: 49, height: 21, speed: [48, 78], colors: ["#e6e1d1", "#a9b5b1", "#d5a866", "#78999b"] },
+    truck: { width: 64, height: 23, speed: [38, 63], colors: ["#c18a61", "#71878e", "#c5b88e"] },
+    bus: { width: 68, height: 23, speed: [34, 57], colors: ["#d9b766", "#78978f", "#c97a67"] }
+  };
   const directionAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 
   let running = false;
@@ -113,44 +122,113 @@
       }
     }
 
-    roadYs.forEach((roadY, row) => {
-      const laneOffsets = [-29, -11, 11, 29];
-      laneOffsets.forEach((offset, lane) => {
-        const direction = lane < 2 ? -1 : 1;
-        for (let i = 0; i < 3; i += 1) {
-          traffic.push({
-            axis: "horizontal",
-            x: (i * 389 + row * 157 + lane * 91) % WIDTH,
-            y: roadY + offset,
-            direction,
-            speed: 48 + ((row * 19 + i * 13 + lane * 11) % 38),
-            color: trafficColors[(row * 2 + i + lane) % trafficColors.length],
-            width: 39,
-            height: 19,
-            phase: (row + i) % 3
-          });
-        }
+    createTrafficLanes();
+    resetTraffic();
+  }
+
+  function createTrafficLanes() {
+    const laneOffsets = [-29, -11, 11, 29];
+    roadYs.forEach((roadY) => {
+      laneOffsets.forEach((offset, laneIndex) => {
+        trafficLanes.push({
+          axis: "horizontal",
+          coordinate: roadY + offset,
+          direction: laneIndex < 2 ? -1 : 1,
+          length: WIDTH,
+          nextSpawn: randomBetween(2.5, 6.5)
+        });
       });
     });
-
-    roadXs.forEach((roadX, column) => {
-      const laneOffsets = [-29, -11, 11, 29];
-      laneOffsets.forEach((offset, lane) => {
-        const direction = lane < 2 ? 1 : -1;
-        for (let i = 0; i < 2; i += 1) {
-          traffic.push({
-            axis: "vertical",
-            x: roadX + offset,
-            y: (i * 341 + column * 113 + lane * 67) % HEIGHT,
-            direction,
-            speed: 46 + ((column * 17 + i * 19 + lane * 7) % 40),
-            color: trafficColors[(column + i + lane * 2) % trafficColors.length],
-            width: 39,
-            height: 19,
-            phase: (column + i) % 3
-          });
-        }
+    roadXs.forEach((roadX) => {
+      laneOffsets.forEach((offset, laneIndex) => {
+        trafficLanes.push({
+          axis: "vertical",
+          coordinate: roadX + offset,
+          direction: laneIndex < 2 ? 1 : -1,
+          length: HEIGHT,
+          nextSpawn: randomBetween(2.5, 6.5)
+        });
       });
+    });
+  }
+
+  function randomBetween(minimum, maximum) {
+    return minimum + Math.random() * (maximum - minimum);
+  }
+
+  function chooseVehicleType() {
+    const choice = Math.random();
+    if (choice < 0.5) return "car";
+    if (choice < 0.72) return "van";
+    if (choice < 0.88) return "truck";
+    return "bus";
+  }
+
+  function createTrafficVehicle(lane, coordinate) {
+    const type = chooseVehicleType();
+    const spec = vehicleSpecs[type];
+    const vehicle = {
+      lane,
+      axis: lane.axis,
+      direction: lane.direction,
+      type,
+      width: spec.width,
+      height: spec.height,
+      speed: randomBetween(spec.speed[0], spec.speed[1]),
+      color: spec.colors[Math.floor(Math.random() * spec.colors.length)],
+      cargoColor: type === "truck" ? ["#d4c7a6", "#9aa7a2", "#b8a283"][Math.floor(Math.random() * 3)] : null
+    };
+    if (lane.axis === "horizontal") {
+      vehicle.x = coordinate;
+      vehicle.y = lane.coordinate;
+    } else {
+      vehicle.x = lane.coordinate;
+      vehicle.y = coordinate;
+    }
+    return vehicle;
+  }
+
+  function isSafeTrafficSpawn(vehicle) {
+    const coordinate = vehicle.axis === "horizontal" ? vehicle.x : vehicle.y;
+    const playerPosition = getPlayerPosition();
+    if (Math.hypot(vehicle.x - playerPosition.x, vehicle.y - playerPosition.y) < TRAFFIC_SPAWN_CLEARANCE + vehicle.width / 2) {
+      return false;
+    }
+    const vehicleBounds = getCollisionBounds(
+      { x: vehicle.x, y: vehicle.y },
+      vehicle.axis,
+      vehicle.width,
+      vehicle.height
+    );
+    return !traffic.some((existing) => {
+      const existingCoordinate = existing.axis === "horizontal" ? existing.x : existing.y;
+      const existingBounds = getCollisionBounds(
+        { x: existing.x, y: existing.y },
+        existing.axis,
+        existing.width,
+        existing.height
+      );
+      if (overlaps(vehicleBounds, existingBounds)) return true;
+      if (existing.lane !== vehicle.lane) return false;
+      const safeGap = (existing.width + vehicle.width) / 2 + TRAFFIC_MIN_GAP;
+      return Math.abs(existingCoordinate - coordinate) < safeGap;
+    });
+  }
+
+  function resetTraffic() {
+    traffic.length = 0;
+    trafficLanes.forEach((lane) => {
+      lane.nextSpawn = randomBetween(2.5, 6.5);
+      const initialCount = Math.random() < 0.4 ? 2 : 1;
+      for (let count = 0; count < initialCount; count += 1) {
+        for (let attempt = 0; attempt < 24 && traffic.length < TRAFFIC_LIMIT; attempt += 1) {
+          const vehicle = createTrafficVehicle(lane, Math.random() * lane.length);
+          if (isSafeTrafficSpawn(vehicle)) {
+            traffic.push(vehicle);
+            break;
+          }
+        }
+      }
     });
   }
 
@@ -389,18 +467,55 @@
     ctx.fillRect(-width * .3, height / 2 - 2, 8, 4);
     ctx.fillRect(width * .18, height / 2 - 2, 8, 4);
     ctx.fillStyle = car.color;
-    roundedRect(-width / 2, -height / 2, width, height, 6);
+    roundedRect(-width / 2, -height / 2, width, height, car.type === "truck" ? 3 : 6);
     ctx.fill();
-    ctx.fillStyle = "rgba(206,221,220,.88)";
-    roundedRect(-width * .24, -height * .34, width * .46, height * .68, 4);
-    ctx.fill();
-    ctx.fillStyle = "rgba(38,59,68,.78)";
-    roundedRect(width * .24, -height * .34, width * .18, height * .68, 3);
-    ctx.fill();
-    ctx.fillStyle = "rgba(247,249,230,.55)";
-    ctx.fillRect(-width * .19, -height * .27, width * .35, 1.5);
-    ctx.fillStyle = "rgba(20,30,34,.7)";
-    ctx.fillRect(width * .34, -height * .34, 2, height * .68);
+    if (car.type === "bus") {
+      ctx.fillStyle = "rgba(232,222,183,.8)";
+      ctx.fillRect(-width / 2 + 3, -height * .22, width - 6, 2);
+      ctx.fillStyle = "rgba(38,59,68,.82)";
+      for (let windowX = -width * .38; windowX < width * .2; windowX += width * .17) {
+        roundedRect(windowX, -height * .31, width * .12, height * .62, 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(206,221,220,.9)";
+      roundedRect(width * .29, -height * .32, width * .15, height * .64, 3);
+      ctx.fill();
+      ctx.fillStyle = "rgba(247,249,230,.75)";
+      ctx.fillRect(-width * .35, height * .29, width * .65, 1.5);
+    } else if (car.type === "truck") {
+      ctx.fillStyle = car.cargoColor;
+      roundedRect(-width * .43, -height * .32, width * .62, height * .64, 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(49,62,63,.3)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-width * .2, -height * .28);
+      ctx.lineTo(-width * .2, height * .28);
+      ctx.moveTo(-width * .05, -height * .28);
+      ctx.lineTo(-width * .05, height * .28);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(38,59,68,.84)";
+      roundedRect(width * .2, -height * .32, width * .22, height * .64, 3);
+      ctx.fill();
+    } else if (car.type === "van") {
+      ctx.fillStyle = "rgba(38,59,68,.8)";
+      roundedRect(-width * .24, -height * .3, width * .25, height * .6, 3);
+      ctx.fill();
+      ctx.fillStyle = "rgba(206,221,220,.9)";
+      roundedRect(width * .16, -height * .32, width * .2, height * .64, 3);
+      ctx.fill();
+      ctx.fillStyle = "rgba(247,249,230,.55)";
+      ctx.fillRect(-width * .16, height * .32, width * .3, 1.5);
+    } else {
+      ctx.fillStyle = "rgba(206,221,220,.88)";
+      roundedRect(-width * .24, -height * .34, width * .46, height * .68, 4);
+      ctx.fill();
+      ctx.fillStyle = "rgba(38,59,68,.78)";
+      roundedRect(width * .24, -height * .34, width * .18, height * .68, 3);
+      ctx.fill();
+      ctx.fillStyle = "rgba(247,249,230,.55)";
+      ctx.fillRect(-width * .19, -height * .27, width * .35, 1.5);
+    }
     ctx.fillStyle = "#fff0bc";
     ctx.fillRect(width / 2 - 2, -height / 2 + 3, 2, 4);
     ctx.fillRect(width / 2 - 2, height / 2 - 7, 2, 4);
@@ -751,13 +866,7 @@
     resetPlayer(start);
     remaining = levels[selectedLevel].seconds;
     hitCooldown = COLLISION_GRACE_PERIOD;
-    traffic.forEach((car, index) => {
-      if (car.axis === "horizontal") {
-        car.x = (index * 173 + Math.floor(index / 6) * 97) % WIDTH;
-      } else {
-        car.y = (index * 127 + Math.floor(index / 8) * 83) % HEIGHT;
-      }
-    });
+    resetTraffic();
     running = true;
     lastFrame = performance.now();
     app.classList.remove("is-menu-mode");
@@ -838,6 +947,38 @@
     }
   }
 
+  function updateTraffic(delta) {
+    for (let index = traffic.length - 1; index >= 0; index -= 1) {
+      const vehicle = traffic[index];
+      const coordinateKey = vehicle.axis === "horizontal" ? "x" : "y";
+      vehicle[coordinateKey] += vehicle.direction * vehicle.speed * delta;
+      const coordinate = vehicle[coordinateKey];
+      const hasExited = vehicle.direction > 0
+        ? coordinate - vehicle.width / 2 > vehicle.lane.length
+        : coordinate + vehicle.width / 2 < 0;
+      if (hasExited) traffic.splice(index, 1);
+    }
+
+    trafficLanes.forEach((lane) => {
+      lane.nextSpawn -= delta;
+      if (lane.nextSpawn > 0 || traffic.length >= TRAFFIC_LIMIT) return;
+
+      const vehicle = createTrafficVehicle(lane, 0);
+      const spawnCoordinate = lane.direction > 0
+        ? -vehicle.width / 2
+        : lane.length + vehicle.width / 2;
+      if (lane.axis === "horizontal") vehicle.x = spawnCoordinate;
+      else vehicle.y = spawnCoordinate;
+
+      if (isSafeTrafficSpawn(vehicle)) {
+        traffic.push(vehicle);
+        lane.nextSpawn = randomBetween(5.5, 10.5);
+      } else {
+        lane.nextSpawn = randomBetween(0.65, 1.4);
+      }
+    });
+  }
+
   function update(delta) {
     remaining -= delta;
     if (remaining <= 0) {
@@ -853,17 +994,7 @@
       if (toastTimer <= 0) toast.classList.remove("visible");
     }
 
-    traffic.forEach((car) => {
-      if (car.axis === "horizontal") {
-        car.x += car.direction * car.speed * delta;
-        if (car.x > WIDTH + 35) car.x = -35;
-        if (car.x < -35) car.x = WIDTH + 35;
-      } else {
-        car.y += car.direction * car.speed * delta;
-        if (car.y > HEIGHT + 35) car.y = -35;
-        if (car.y < -35) car.y = HEIGHT + 35;
-      }
-    });
+    updateTraffic(delta);
 
     if (controls.brake) {
       player.speed = Math.max(0, player.speed - BRAKING * delta);
