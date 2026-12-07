@@ -14,6 +14,7 @@
   const missionLabel = document.getElementById("mission-label");
   const readyLevel = document.getElementById("ready-level");
   const readyDescription = document.getElementById("ready-description");
+  const readyInstructions = document.getElementById("ready-instructions");
   const timerDisplay = document.getElementById("timer");
   const scoreDisplay = document.getElementById("score");
   const currentLevelDisplay = document.getElementById("current-level");
@@ -48,7 +49,7 @@
   const STEERING_RESPONSE = 8;
   const MAX_LANE_SHIFT = 13;
   const levels = [
-    { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 90, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
+    { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 120, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
     { name: "Riverside Rescue", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Riverside Clinic", mapLabel: "RIVERSIDE", seconds: 68 },
     { name: "Westside Urgent", start: { x: 110, y: 110 }, destination: { x: 860, y: 590 }, destinationName: "Westside Trauma Centre", mapLabel: "WESTSIDE", seconds: 65 }
   ];
@@ -1121,6 +1122,9 @@
     resetTraffic();
     readyLevel.textContent = `LEVEL ${String(selectedLevel + 1).padStart(2, "0")} · ${levels[selectedLevel].name.toUpperCase()}`;
     readyDescription.textContent = `Reach ${destinationName} within ${formatTime(remaining)}.`;
+    readyInstructions.textContent = levels[selectedLevel].trainingRoad
+      ? "Two-lane road: ↑/W accelerate, ↓/S brake, ←/A or →/D steer. Stay in lane and avoid traffic; collisions cost 3 seconds."
+      : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds.";
     updateHud();
     setGameState(GAME_STATES.READY, "ready");
   }

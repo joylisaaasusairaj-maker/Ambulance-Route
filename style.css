@@ -399,6 +399,7 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
 .dialog-card .subscreen-kicker { margin-bottom: 9px; }
 .dialog-card h2 { font-size: 34px; }
 .dialog-card > p { margin-bottom: 19px; }
+.dialog-card > .ready-instructions { margin: -8px 0 19px; padding: 9px 11px; border: 1px solid rgba(200,237,118,.2); border-radius: 5px; background: rgba(200,237,118,.06); color: #c0ccca; font-size: 10px; line-height: 1.55; }
 .dialog-card .start-button { min-height: 43px; padding: 11px 14px; font-size: 11px; }
 .text-button { display: block; margin: 14px auto 0; padding: 5px 8px; border: 0; background: transparent; color: #aebcb8; font-size: 10px; cursor: pointer; }
 .text-button:hover { color: var(--lime); }
