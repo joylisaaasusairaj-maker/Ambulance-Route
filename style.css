@@ -1,0 +1,164 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: #f3f5f2;
+  background: #101a22;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --muted: #8d9ba0;
+  --lime: #c8ed76;
+  --panel: #1a2831;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(52, 83, 87, .28), transparent 58%),
+    #101a22;
+}
+
+button, a { font: inherit; }
+
+.app {
+  width: min(1120px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: 21px 0 14px;
+}
+
+.topbar, .brand, .mission-heading, .call-sign, .hud, .hud-item,
+.game-footer, .controls-hint, .footer-right, .page-footer {
+  display: flex;
+  align-items: center;
+}
+
+.topbar { justify-content: space-between; height: 38px; }
+.brand { gap: 9px; color: #f3f5f2; text-decoration: none; }
+.brand-mark { width: 35px; height: 35px; display: grid; place-items: center; color: var(--lime); }
+.brand-mark svg { width: 35px; height: 35px; }
+.brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.5px; }
+.brand-name span { color: var(--lime); }
+.topbar-note, .eyebrow, .call-sign small, .hud-copy small, .progress-label,
+.controls-hint, .traffic-live, .page-footer, .overlay-hint {
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  font-weight: 700;
+}
+.topbar-note { color: #9caaae; }
+.status-dot { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px rgba(200, 237, 118, .55); vertical-align: 1px; }
+.note-divider { margin: 0 9px; color: #54636b; }
+
+.mission-heading { justify-content: space-between; margin: 22px 0 18px; }
+.eyebrow { margin: 0 0 7px; color: var(--lime); }
+h1 { margin: 0; font-size: clamp(26px, 3.2vw, 36px); line-height: 1.1; letter-spacing: -1.5px; font-weight: 760; }
+h1 span { color: var(--lime); }
+.mission-subtitle { margin: 7px 0 0; color: #9aa8ad; font-size: 12px; }
+.call-sign { gap: 10px; padding: 9px 13px; border: 1px solid #2b3a43; border-radius: 8px; background: rgba(26, 40, 49, .72); }
+.call-icon { color: var(--lime); font-size: 21px; line-height: 1; }
+.call-sign small, .call-sign strong { display: block; }
+.call-sign small { color: var(--muted); font-size: 8px; margin-bottom: 3px; }
+.call-sign strong { font-size: 11px; letter-spacing: 1px; }
+
+.game-panel { overflow: hidden; border: 1px solid #2a3942; border-radius: 12px; background: var(--panel); box-shadow: 0 22px 65px rgba(0, 0, 0, .24); }
+.hud { min-height: 70px; padding: 11px 20px; gap: 19px; }
+.hud-item { gap: 10px; flex-shrink: 0; }
+.hud-icon { color: var(--lime); font-size: 19px; line-height: 1; }
+.target-icon { font-size: 22px; }
+.hud-copy small { display: block; margin-bottom: 4px; color: #819198; font-size: 8px; letter-spacing: 1px; }
+.hud-copy strong { display: block; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.hud-copy strong.time-critical { color: #ff9a79; }
+.hud-separator { height: 30px; width: 1px; flex: 0 0 1px; background: #34434c; }
+.mission-progress { flex: 1; min-width: 115px; margin-left: auto; max-width: 190px; }
+.progress-label { display: flex; justify-content: space-between; margin-bottom: 8px; color: #819198; font-size: 8px; letter-spacing: .9px; }
+.progress-label strong { color: #dce5dc; font-size: 9px; }
+.progress-track { height: 4px; overflow: hidden; border-radius: 5px; background: #34434c; }
+.progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--lime); transition: width .2s ease; }
+
+.canvas-wrap { position: relative; overflow: hidden; background: #b4c39f; }
+#game-canvas { display: block; width: 100%; height: auto; aspect-ratio: 12 / 7; }
+.map-label { position: absolute; top: 16px; display: flex; align-items: center; gap: 7px; padding: 7px 9px; border: 1px solid rgba(220, 235, 206, .26); border-radius: 5px; background: rgba(20, 33, 39, .78); color: #dce5d8; font-size: 8px; letter-spacing: 1.1px; font-weight: 750; pointer-events: none; }
+.map-label-a { left: 18px; }
+.map-label-b { right: 18px; }
+.map-pin { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #d8ef93; color: #26352d; font-size: 12px; line-height: 1; }
+.hospital-pin { background: #f17e69; color: white; font-size: 9px; }
+
+.game-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(13, 24, 30, .58); backdrop-filter: blur(2px); transition: opacity .25s ease, visibility .25s ease; }
+.game-overlay.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.overlay-card { width: min(360px, calc(100% - 36px)); padding: 22px 28px 20px; border: 1px solid rgba(222, 237, 210, .21); border-radius: 12px; background: rgba(20, 32, 38, .94); box-shadow: 0 16px 55px rgba(0, 0, 0, .35); text-align: center; }
+.overlay-emblem { display: grid; place-items: center; width: 34px; height: 34px; margin: 0 auto 13px; border: 1px solid rgba(200, 237, 118, .35); border-radius: 10px; color: var(--lime); font-size: 20px; }
+.overlay-card .eyebrow { font-size: 8px; }
+.overlay-card h2 { margin: 0; font-size: 30px; line-height: 1.04; letter-spacing: -1.1px; }
+.overlay-card h2 span { color: var(--lime); }
+.overlay-description { max-width: 275px; margin: 11px auto 16px; color: #a7b3b4; font-size: 11px; line-height: 1.55; }
+.start-button { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; border: 0; border-radius: 6px; background: var(--lime); color: #1c2a2a; font-weight: 750; font-size: 12px; cursor: pointer; transition: background .15s, transform .15s; }
+.start-button:hover { background: #d6f696; transform: translateY(-1px); }
+.start-button span { font-size: 19px; line-height: 12px; }
+.overlay-hint { margin: 13px 0 0; color: #879599; font-size: 8px; letter-spacing: 1px; }
+.overlay-hint span { color: var(--lime); padding: 0 4px; }
+.toast { position: absolute; z-index: 2; top: 62px; left: 50%; transform: translate(-50%, -8px); padding: 8px 13px; border: 1px solid rgba(242, 188, 112, .4); border-radius: 5px; background: rgba(31, 39, 39, .92); color: #ffd18d; font-size: 11px; font-weight: 700; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; white-space: nowrap; }
+.toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+.game-footer { min-height: 48px; justify-content: space-between; padding: 0 20px; }
+.controls-hint { gap: 9px; color: #87969a; font-size: 9px; letter-spacing: .2px; font-weight: 500; }
+.controls-hint strong { color: #d5dfd9; font-weight: 700; }
+.key-group { display: flex; align-items: center; flex-direction: column; gap: 2px; margin-right: 4px; }
+.key-group > span { display: flex; gap: 2px; }
+kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; border: 1px solid #46565e; border-radius: 3px; background: #283740; color: #c6d1cd; font: 9px "Segoe UI", sans-serif; }
+.hint-divider { height: 18px; width: 1px; margin: 0 4px; background: #3a4850; }
+.footer-right { gap: 15px; }
+.traffic-live { color: #9aa8a6; font-size: 8px; letter-spacing: 1px; }
+.traffic-live .status-dot { width: 5px; height: 5px; }
+.touch-controls { display: none; }
+.page-footer { justify-content: space-between; padding: 13px 2px 0; color: #6f7e83; font-size: 8px; letter-spacing: 1.3px; }
+.page-footer i { padding: 0 4px; color: var(--lime); font-style: normal; }
+
+@media (max-width: 700px) {
+  .app { width: min(100% - 28px, 560px); padding-top: 13px; }
+  .topbar { height: 34px; }
+  .brand-mark, .brand-mark svg { width: 31px; height: 31px; }
+  .topbar-note { font-size: 8px; letter-spacing: .8px; }
+  .mission-heading { margin: 19px 0 14px; }
+  .mission-subtitle { max-width: 260px; font-size: 11px; }
+  .call-sign { padding: 7px 9px; }
+  .hud { min-height: 62px; padding: 9px 12px; gap: 11px; }
+  .hud-item { gap: 6px; }
+  .hud-icon { font-size: 16px; }
+  .hud-copy small { font-size: 7px; letter-spacing: .6px; }
+  .hud-copy strong { font-size: 10px; }
+  .destination-hud { display: none; }
+  .distance-separator { display: none; }
+  .mission-progress { max-width: 130px; }
+  .progress-label { font-size: 7px; }
+  .game-footer { min-height: 47px; padding: 0 12px; }
+  .controls-hint { gap: 6px; font-size: 8px; }
+  .hint-divider, .controls-hint > span:last-child { display: none; }
+  .footer-right { gap: 0; }
+  .traffic-live { display: none; }
+  .touch-controls { display: grid; grid-template-columns: repeat(4, 31px); gap: 4px; }
+  .touch-controls button { height: 29px; padding: 0; border: 1px solid #45565e; border-radius: 5px; background: #283740; color: #e3ebe3; font-size: 15px; touch-action: none; }
+  .touch-controls button:active { background: #45565e; }
+}
+
+@media (max-width: 420px) {
+  .app { width: calc(100% - 20px); }
+  h1 { font-size: 27px; }
+  .topbar-note { font-size: 7px; }
+  .mission-heading { margin-top: 16px; }
+  .call-sign { gap: 6px; }
+  .call-icon { font-size: 17px; }
+  .hud { gap: 8px; padding-right: 9px; padding-left: 9px; }
+  .mission-progress { min-width: 95px; }
+  .game-footer { padding: 0 8px; }
+  .controls-hint { font-size: 7px; }
+  .touch-controls { grid-template-columns: repeat(4, 27px); gap: 3px; }
+  .touch-controls button { height: 27px; }
+  .page-footer { font-size: 7px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}

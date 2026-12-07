@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101a22">
+    <meta name="description" content="Race through the city and get the ambulance to the hospital in Ambulance Route.">
+    <title>Ambulance Route</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Ambulance Route home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <rect x="4" y="10" width="23" height="19" rx="5" fill="currentColor"/>
+              <path d="M27 16h5l5 6v7H27V16Z" fill="currentColor"/>
+              <path d="M15.5 13.5v12M9.5 19.5h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="12" cy="30" r="3" fill="#15232D"/>
+              <circle cx="31" cy="30" r="3" fill="#15232D"/>
+            </svg>
+          </span>
+          <span class="brand-name">route<span>ready</span></span>
+        </a>
+        <div class="topbar-note"><span class="status-dot"></span> CITY DISPATCH <span class="note-divider">/</span> SHIFT 01</div>
+      </header>
+
+      <section class="mission-heading" aria-labelledby="game-title">
+        <div>
+          <p class="eyebrow">EMERGENCY RESPONSE · MISSION 01</p>
+          <h1 id="game-title">Ambulance <span>Route</span></h1>
+          <p class="mission-subtitle">Every second matters. Get your patient to safety.</p>
+        </div>
+        <div class="call-sign"><span class="call-icon" aria-hidden="true">✳</span><span><small>UNIT</small><strong>AM-07</strong></span></div>
+      </section>
+
+      <section class="game-panel" aria-label="Ambulance Route game">
+        <div class="hud">
+          <div class="hud-item">
+            <span class="hud-icon timer-icon" aria-hidden="true">◷</span>
+            <span class="hud-copy"><small>TIME LEFT</small><strong id="timer">01:15</strong></span>
+          </div>
+          <span class="hud-separator" aria-hidden="true"></span>
+          <div class="hud-item destination-hud">
+            <span class="hud-icon target-icon" aria-hidden="true">◎</span>
+            <span class="hud-copy"><small>DESTINATION</small><strong>St. Mary's Hospital</strong></span>
+          </div>
+          <span class="hud-separator distance-separator" aria-hidden="true"></span>
+          <div class="hud-item distance-hud">
+            <span class="hud-icon" aria-hidden="true">↗</span>
+            <span class="hud-copy"><small>DISTANCE</small><strong id="distance">1.49 km</strong></span>
+          </div>
+          <div class="mission-progress" aria-label="Mission progress">
+            <div class="progress-label"><span>ROUTE PROGRESS</span><strong id="progress-value">0%</strong></div>
+            <div class="progress-track"><span id="progress-bar"></span></div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game-canvas" width="1200" height="700" aria-label="Top-down city map. Use the arrow keys or WASD to drive the ambulance to St. Mary's Hospital."></canvas>
+          <div class="map-label map-label-a"><span class="map-pin" aria-hidden="true">+</span> DOWNTOWN</div>
+          <div class="map-label map-label-b"><span class="map-pin hospital-pin" aria-hidden="true">✚</span> ST. MARY'S</div>
+          <div class="game-overlay" id="game-overlay">
+            <div class="overlay-card">
+              <span class="overlay-emblem" aria-hidden="true">✚</span>
+              <p class="eyebrow" id="overlay-eyebrow">DISPATCH CALL · PRIORITY 1</p>
+              <h2 id="overlay-title">A life is<br><span>in your hands.</span></h2>
+              <p class="overlay-description" id="overlay-description">Navigate the city and reach St. Mary's Hospital before the clock runs out.</p>
+              <button class="start-button" id="start-button" type="button">Start dispatch <span aria-hidden="true">→</span></button>
+              <p class="overlay-hint">ARROW KEYS <span>OR</span> WASD TO DRIVE</p>
+            </div>
+          </div>
+          <div class="toast" id="toast" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="game-footer">
+          <div class="controls-hint">
+            <span class="key-group" aria-hidden="true"><kbd>↑</kbd><span><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></span>
+            <span><strong>DRIVE</strong> use arrow keys or WASD</span>
+            <span class="hint-divider" aria-hidden="true"></span>
+            <span>Turn at <strong>intersections</strong></span>
+          </div>
+          <div class="footer-right">
+            <span class="traffic-live"><span class="status-dot"></span> LIVE TRAFFIC</span>
+            <div class="touch-controls" aria-label="Touch controls">
+              <button type="button" data-direction="up" aria-label="Drive up">↑</button>
+              <button type="button" data-direction="left" aria-label="Drive left">←</button>
+              <button type="button" data-direction="down" aria-label="Drive down">↓</button>
+              <button type="button" data-direction="right" aria-label="Drive right">→</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="page-footer"><span>STAY SHARP. SAVE LIVES.</span><span>G0266 <i>·</i> CITY EMS</span></footer>
+    </main>
+  </body>
+</html>
