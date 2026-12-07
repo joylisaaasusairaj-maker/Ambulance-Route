@@ -13,6 +13,8 @@
   const menuLevelCode = document.getElementById("menu-level-code");
   const missionLabel = document.getElementById("mission-label");
   const timerDisplay = document.getElementById("timer");
+  const scoreDisplay = document.getElementById("score");
+  const currentLevelDisplay = document.getElementById("current-level");
   const distanceDisplay = document.getElementById("distance");
   const speedDisplay = document.getElementById("speed");
   const progressBar = document.getElementById("progress-bar");
@@ -32,8 +34,11 @@
   const SAME_LANE_COLLISION_TOLERANCE = 12;
   const COLLISION_GRACE_PERIOD = 1.25;
   const COLLISION_PENALTY_SECONDS = 3;
+  const COLLISION_SCORE_PENALTY = 100;
   const COLLISION_REPEAT_DELAY = 0.75;
   const COLLISION_FEEDBACK_DURATION = 0.65;
+  const MISSION_REWARD_POINTS = 1000;
+  const EFFICIENCY_BONUS_PER_SECOND = 25;
   const MAX_SPEED = 210;
   const ACCELERATION = 135;
   const BRAKING = 280;
@@ -85,6 +90,7 @@
 
   let running = false;
   let remaining = 75;
+  let score = 0;
   let lastFrame = 0;
   let collisionCooldown = 0;
   let collisionLatched = false;
@@ -820,6 +826,7 @@
     destinationName = levels[index].destinationName;
     initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
     remaining = levels[index].seconds;
+    score = 0;
     resetPlayer(start);
     updateLevelMenu();
     updateHud();
@@ -902,6 +909,10 @@
     const progress = Math.max(0, Math.min(100, Math.round((1 - distance / initialDistance) * 100)));
     distanceDisplay.textContent = `${(distance / 1000).toFixed(2)} km`;
     speedDisplay.textContent = `${Math.round(player.speed * 0.48)} km/h`;
+    scoreDisplay.textContent = score.toLocaleString();
+    scoreDisplay.classList.toggle("score-negative", score < 0);
+    currentLevelDisplay.textContent = `${String(selectedLevel + 1).padStart(2, "0")} / ${String(levels.length).padStart(2, "0")}`;
+    currentLevelDisplay.setAttribute("aria-label", levels[selectedLevel].name);
     progressBar.style.width = `${progress}%`;
     progressValue.textContent = `${progress}%`;
     const seconds = Math.max(0, Math.ceil(remaining));
@@ -914,7 +925,10 @@
     clearControls();
     cancelAnimationFrame(frameHandle);
     clearToast();
+    const efficiencyBonus = won ? Math.floor(remaining) * EFFICIENCY_BONUS_PER_SECOND : 0;
     if (won) {
+      score += MISSION_REWARD_POINTS + efficiencyBonus;
+      updateHud();
       distanceDisplay.textContent = "0.00 km";
       progressBar.style.width = "100%";
       progressValue.textContent = "100%";
@@ -922,8 +936,8 @@
     document.getElementById("result-kicker").textContent = won ? "MISSION COMPLETE · WELL DONE" : "DISPATCH CALL · TRY AGAIN";
     document.getElementById("result-title").innerHTML = won ? "Patient <span>delivered.</span>" : "Time <span>is up.</span>";
     document.getElementById("result-description").textContent = won
-      ? `You reached ${destinationName}. Your quick response made all the difference.`
-      : `The route took too long. Reset and try a faster route to ${destinationName}.`;
+      ? `You reached ${destinationName}. Rescue award: ${MISSION_REWARD_POINTS.toLocaleString()} points; efficiency bonus: ${efficiencyBonus.toLocaleString()} points. Final score: ${score.toLocaleString()}.`
+      : `The route took too long to reach ${destinationName}. Final score: ${score.toLocaleString()}.`;
     document.getElementById("result-retry").innerHTML = `${won ? "Run it again" : "Try again"} <span aria-hidden="true">→</span>`;
     document.getElementById("result-emblem").textContent = won ? "✚" : "◷";
     playTone(won ? 720 : 220, 0.2);
@@ -939,6 +953,7 @@
     initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
     resetPlayer(start);
     remaining = levels[selectedLevel].seconds;
+    score = 0;
     collisionCooldown = COLLISION_GRACE_PERIOD;
     collisionLatched = false;
     collisionEffect = 0;
@@ -983,6 +998,7 @@
     collisionLatched = false;
     collisionEffect = 0;
     remaining = levels[selectedLevel].seconds;
+    score = 0;
     updateHud();
     showMenuScreen("home");
     draw(performance.now());
@@ -1113,12 +1129,18 @@
         collisionCooldown = COLLISION_REPEAT_DELAY;
         collisionEffect = COLLISION_FEEDBACK_DURATION;
         remaining = Math.max(0, remaining - COLLISION_PENALTY_SECONDS);
-        showToast(`COLLISION · −${COLLISION_PENALTY_SECONDS} SECONDS`);
+        score -= COLLISION_SCORE_PENALTY;
+        showToast(`COLLISION · −${COLLISION_PENALTY_SECONDS} SEC · −${COLLISION_SCORE_PENALTY} PTS`);
         playTone(170, 0.2, "triangle");
       }
     }
 
     updateHud();
+    if (remaining <= 0) {
+      remaining = 0;
+      finish(false);
+      return;
+    }
     if (ambulanceReachedDestination(position)) finish(true);
   }
 

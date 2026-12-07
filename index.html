@@ -38,9 +38,19 @@
 
       <section class="game-panel" aria-label="Ambulance Route game">
         <div class="hud">
-          <div class="hud-item">
+          <div class="hud-item timer-hud">
             <span class="hud-icon timer-icon" aria-hidden="true">◷</span>
             <span class="hud-copy"><small>TIME LEFT</small><strong id="timer">01:15</strong></span>
+          </div>
+          <span class="hud-separator" aria-hidden="true"></span>
+          <div class="hud-item score-hud">
+            <span class="hud-icon" aria-hidden="true">✦</span>
+            <span class="hud-copy"><small>SCORE</small><strong id="score">0</strong></span>
+          </div>
+          <span class="hud-separator" aria-hidden="true"></span>
+          <div class="hud-item level-hud">
+            <span class="hud-icon" aria-hidden="true">▤</span>
+            <span class="hud-copy"><small>LEVEL</small><strong id="current-level">01 / 03</strong></span>
           </div>
           <span class="hud-separator" aria-hidden="true"></span>
           <div class="hud-item destination-hud">
