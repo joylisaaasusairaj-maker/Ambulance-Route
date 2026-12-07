@@ -12,6 +12,8 @@
   const menuTimeWindow = document.getElementById("menu-time-window");
   const menuLevelCode = document.getElementById("menu-level-code");
   const missionLabel = document.getElementById("mission-label");
+  const readyLevel = document.getElementById("ready-level");
+  const readyDescription = document.getElementById("ready-description");
   const timerDisplay = document.getElementById("timer");
   const scoreDisplay = document.getElementById("score");
   const currentLevelDisplay = document.getElementById("current-level");
@@ -50,6 +52,15 @@
     { name: "Riverside Rescue", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Riverside Clinic", mapLabel: "RIVERSIDE", seconds: 68 },
     { name: "Westside Urgent", start: { x: 110, y: 110 }, destination: { x: 860, y: 590 }, destinationName: "Westside Trauma Centre", mapLabel: "WESTSIDE", seconds: 65 }
   ];
+  const GAME_STATES = Object.freeze({
+    MAIN_MENU: "main-menu",
+    READY: "ready",
+    PLAYING: "playing",
+    PAUSED: "paused",
+    LEVEL_COMPLETED: "level-completed",
+    GAME_OVER: "game-over"
+  });
+  const MAIN_MENU_SCREENS = ["home", "levels", "instructions", "settings"];
   let selectedLevel = 0;
   let start = levels[selectedLevel].start;
   let destination = levels[selectedLevel].destination;
@@ -88,7 +99,7 @@
   };
   const directionAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 
-  let running = false;
+  let gameState = GAME_STATES.MAIN_MENU;
   let remaining = 75;
   let score = 0;
   let lastFrame = 0;
@@ -860,8 +871,15 @@
     document.querySelectorAll("[data-menu-screen]").forEach((screen) => {
       screen.classList.toggle("is-active", screen.dataset.menuScreen === name);
     });
-    app.classList.toggle("is-menu-mode", ["home", "levels", "instructions", "settings"].includes(name));
+    app.classList.toggle("is-menu-mode", MAIN_MENU_SCREENS.includes(name));
     overlay.classList.remove("is-hidden");
+  }
+
+  function setGameState(state, screen) {
+    gameState = state;
+    app.dataset.gameState = state;
+    app.classList.toggle("is-playing", state === GAME_STATES.PLAYING);
+    if (screen) showMenuScreen(screen);
   }
 
   function updateSoundControls() {
@@ -921,7 +939,8 @@
   }
 
   function finish(won) {
-    running = false;
+    if (gameState !== GAME_STATES.PLAYING) return;
+    setGameState(won ? GAME_STATES.LEVEL_COMPLETED : GAME_STATES.GAME_OVER);
     clearControls();
     cancelAnimationFrame(frameHandle);
     clearToast();
@@ -933,12 +952,11 @@
       progressBar.style.width = "100%";
       progressValue.textContent = "100%";
     }
-    document.getElementById("result-kicker").textContent = won ? "MISSION COMPLETE · WELL DONE" : "DISPATCH CALL · TRY AGAIN";
-    document.getElementById("result-title").innerHTML = won ? "Patient <span>delivered.</span>" : "Time <span>is up.</span>";
+    document.getElementById("result-kicker").textContent = won ? "LEVEL COMPLETED · MISSION SUCCESS" : "GAME OVER · RESPONSE WINDOW CLOSED";
+    document.getElementById("result-title").innerHTML = won ? "Level <span>completed.</span>" : "Game <span>over.</span>";
     document.getElementById("result-description").textContent = won
       ? `You reached ${destinationName}. Rescue award: ${MISSION_REWARD_POINTS.toLocaleString()} points; efficiency bonus: ${efficiencyBonus.toLocaleString()} points. Final score: ${score.toLocaleString()}.`
       : `The route took too long to reach ${destinationName}. Final score: ${score.toLocaleString()}.`;
-    document.getElementById("result-retry").innerHTML = `${won ? "Run it again" : "Try again"} <span aria-hidden="true">→</span>`;
     document.getElementById("result-emblem").textContent = won ? "✚" : "◷";
     playTone(won ? 720 : 220, 0.2);
     if (won) playTone(940, 0.24, "sine", 0.16);
@@ -946,6 +964,11 @@
   }
 
   function startGame() {
+    if (gameState !== GAME_STATES.MAIN_MENU) return;
+    prepareMission();
+  }
+
+  function prepareMission() {
     clearToast();
     start = levels[selectedLevel].start;
     destination = levels[selectedLevel].destination;
@@ -958,11 +981,17 @@
     collisionLatched = false;
     collisionEffect = 0;
     resetTraffic();
-    running = true;
-    lastFrame = performance.now();
-    app.classList.remove("is-menu-mode");
-    overlay.classList.add("is-hidden");
+    readyLevel.textContent = `LEVEL ${String(selectedLevel + 1).padStart(2, "0")} · ${levels[selectedLevel].name.toUpperCase()}`;
+    readyDescription.textContent = `Reach ${destinationName} within ${formatTime(remaining)}.`;
     updateHud();
+    setGameState(GAME_STATES.READY, "ready");
+  }
+
+  function beginMission() {
+    if (gameState !== GAME_STATES.READY) return;
+    setGameState(GAME_STATES.PLAYING);
+    lastFrame = performance.now();
+    overlay.classList.add("is-hidden");
     playTone(560, 0.1);
     playTone(760, 0.14, "sine", 0.11);
     cancelAnimationFrame(frameHandle);
@@ -971,26 +1000,30 @@
   }
 
   function pauseGame() {
-    if (!running) return;
-    running = false;
+    if (gameState !== GAME_STATES.PLAYING) return;
+    setGameState(GAME_STATES.PAUSED, "pause");
     clearControls();
     cancelAnimationFrame(frameHandle);
     clearToast();
-    showMenuScreen("pause");
   }
 
   function resumeGame() {
-    if (running) return;
+    if (gameState !== GAME_STATES.PAUSED) return;
+    setGameState(GAME_STATES.PLAYING);
     overlay.classList.add("is-hidden");
-    app.classList.remove("is-menu-mode");
-    running = true;
     lastFrame = performance.now();
     frameHandle = requestAnimationFrame(loop);
     canvas.focus({ preventScroll: true });
   }
 
+  function restartGame() {
+    if (![GAME_STATES.PAUSED, GAME_STATES.LEVEL_COMPLETED, GAME_STATES.GAME_OVER].includes(gameState)) return;
+    prepareMission();
+    beginMission();
+  }
+
   function exitToMainMenu() {
-    running = false;
+    setGameState(GAME_STATES.MAIN_MENU, "home");
     cancelAnimationFrame(frameHandle);
     clearToast();
     resetPlayer(start);
@@ -1000,7 +1033,6 @@
     remaining = levels[selectedLevel].seconds;
     score = 0;
     updateHud();
-    showMenuScreen("home");
     draw(performance.now());
   }
 
@@ -1145,16 +1177,16 @@
   }
 
   function loop(now) {
-    if (!running) return;
+    if (gameState !== GAME_STATES.PLAYING) return;
     const delta = Math.min((now - lastFrame) / 1000, .04);
     lastFrame = now;
     update(delta);
     draw(now);
-    if (running) frameHandle = requestAnimationFrame(loop);
+    if (gameState === GAME_STATES.PLAYING) frameHandle = requestAnimationFrame(loop);
   }
 
   function setControl(control, isPressed) {
-    if (isPressed && !running) return;
+    if (isPressed && gameState !== GAME_STATES.PLAYING) return;
     controls[control] = isPressed;
     if (isPressed && (control === "left" || control === "right")) {
       player.turnRequest = control === "left" ? -1 : 1;
@@ -1205,13 +1237,18 @@
   startButton.addEventListener("click", startGame);
   document.getElementById("start-selected").addEventListener("click", startGame);
   document.getElementById("instructions-play").addEventListener("click", startGame);
+  document.getElementById("ready-start").addEventListener("click", beginMission);
+  document.getElementById("ready-menu").addEventListener("click", exitToMainMenu);
   document.getElementById("resume-button").addEventListener("click", resumeGame);
   document.getElementById("pause-button").addEventListener("click", pauseGame);
+  document.getElementById("restart-button").addEventListener("click", restartGame);
   document.getElementById("exit-to-menu").addEventListener("click", exitToMainMenu);
-  document.getElementById("result-retry").addEventListener("click", startGame);
+  document.getElementById("result-retry").addEventListener("click", restartGame);
   document.getElementById("result-menu").addEventListener("click", exitToMainMenu);
   document.querySelectorAll("[data-open-screen]").forEach((button) => {
-    button.addEventListener("click", () => showMenuScreen(button.dataset.openScreen));
+    button.addEventListener("click", () => {
+      setGameState(GAME_STATES.MAIN_MENU, button.dataset.openScreen);
+    });
   });
   document.querySelectorAll("[data-select-level]").forEach((button) => {
     button.addEventListener("click", () => setLevel(Number(button.dataset.selectLevel)));
@@ -1226,6 +1263,7 @@
     updateSoundControls();
   });
   window.addEventListener("resize", resizeCanvas);
+  setGameState(GAME_STATES.MAIN_MENU);
   createCity();
   resizeCanvas();
   updateLevelMenu();

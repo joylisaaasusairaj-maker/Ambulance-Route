@@ -404,7 +404,7 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
 .text-button:hover { color: var(--lime); }
 .pause-button { display: none; flex: 0 0 auto; align-items: center; gap: 7px; padding: 7px 9px; border: 1px solid #40515a; border-radius: 5px; background: #24333b; color: #d8e3dc; font-size: 12px; cursor: pointer; }
 .pause-button span { font-size: 8px; font-weight: 750; letter-spacing: .8px; }
-.app:not(.is-menu-mode) .pause-button { display: inline-flex; }
+.app.is-playing .pause-button { display: inline-flex; }
 
 @media (max-width: 700px) {
   .app.is-menu-mode .canvas-wrap { background: #26363b; }

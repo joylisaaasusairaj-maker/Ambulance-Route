@@ -211,6 +211,17 @@
               </div>
             </section>
 
+            <section class="menu-screen" data-menu-screen="ready" aria-labelledby="ready-title">
+              <div class="dialog-card">
+                <span class="dialog-emblem" aria-hidden="true">✚</span>
+                <span class="subscreen-kicker" id="ready-level">LEVEL 01 · DOWNTOWN DASH</span>
+                <h2 id="ready-title">Ready for <span>dispatch?</span></h2>
+                <p id="ready-description">Reach St. Mary's Hospital before the response window closes.</p>
+                <button class="start-button" id="ready-start" type="button">Start mission <span aria-hidden="true">→</span></button>
+                <button class="text-button" id="ready-menu" type="button">Main Menu</button>
+              </div>
+            </section>
+
             <section class="menu-screen" data-menu-screen="pause" aria-labelledby="pause-title">
               <div class="dialog-card">
                 <span class="dialog-emblem" aria-hidden="true">Ⅱ</span>
@@ -218,7 +229,8 @@
                 <h2 id="pause-title">Take a <span>breath.</span></h2>
                 <p>Your route is on hold. The city will wait.</p>
                 <button class="start-button" id="resume-button" type="button">Resume mission <span aria-hidden="true">→</span></button>
-                <button class="text-button" id="exit-to-menu" type="button">Exit to main menu</button>
+                <button class="text-button" id="restart-button" type="button">Restart mission</button>
+                <button class="text-button" id="exit-to-menu" type="button">Main Menu</button>
               </div>
             </section>
 
@@ -228,8 +240,8 @@
                 <span class="subscreen-kicker" id="result-kicker">MISSION COMPLETE</span>
                 <h2 id="result-title">Patient <span>delivered.</span></h2>
                 <p id="result-description">Your quick response made all the difference.</p>
-                <button class="start-button" id="result-retry" type="button">Play again <span aria-hidden="true">→</span></button>
-                <button class="text-button" id="result-menu" type="button">Back to main menu</button>
+                <button class="start-button" id="result-retry" type="button">Restart mission <span aria-hidden="true">→</span></button>
+                <button class="text-button" id="result-menu" type="button">Main Menu</button>
               </div>
             </section>
           </div>
