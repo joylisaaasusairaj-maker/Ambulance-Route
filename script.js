@@ -18,6 +18,10 @@
   const timerDisplay = document.getElementById("timer");
   const scoreDisplay = document.getElementById("score");
   const currentLevelDisplay = document.getElementById("current-level");
+  const levelNameDisplay = document.getElementById("level-name");
+  const collisionStatus = document.getElementById("collision-status");
+  const collisionStatusIcon = document.getElementById("collision-status-icon");
+  const collisionStatusValue = document.getElementById("collision-status-value");
   const nextLevelButton = document.getElementById("next-level-button");
   const resultRetryButton = document.getElementById("result-retry");
   const resultFinalScore = document.getElementById("result-final-score");
@@ -31,12 +35,15 @@
   const speedDisplay = document.getElementById("speed");
   const progressBar = document.getElementById("progress-bar");
   const progressValue = document.getElementById("progress-value");
+  const progressTrack = document.getElementById("progress-track");
   const criticalGuidance = document.getElementById("critical-guidance");
   const criticalGuidanceKicker = document.getElementById("critical-guidance-kicker");
   const criticalGuidanceTurn = document.getElementById("critical-guidance-turn");
   const criticalGuidanceNote = document.getElementById("critical-guidance-note");
   const toast = document.getElementById("toast");
   const soundToggle = document.getElementById("sound-toggle");
+  const hudSoundToggle = document.getElementById("hud-sound-toggle");
+  const hudSoundStatus = document.getElementById("hud-sound-status");
   const soundStatus = document.getElementById("sound-status");
   const soundVolumeInput = document.getElementById("sound-volume");
   const volumeValue = document.getElementById("volume-value");
@@ -53,6 +60,7 @@
   const COLLISION_SCORE_PENALTY = 100;
   const COLLISION_REPEAT_DELAY = 0.75;
   const COLLISION_FEEDBACK_DURATION = 0.65;
+  const COLLISION_STATUS_DURATION = 2.2;
   const MISSION_REWARD_POINTS = 1000;
   const EFFICIENCY_BONUS_PER_SECOND = 25;
   const LEVEL_PROGRESS_KEY = "ambulance-route-highest-unlocked-level";
@@ -137,11 +145,16 @@
   let collisionCooldown = 0;
   let collisionLatched = false;
   let collisionEffect = 0;
+  let collisionStatusTimer = 0;
+  let lastCountdownSecond = Math.ceil(remaining);
   let toastTimer = 0;
   let frameHandle = 0;
-  let soundEnabled = false;
+  let soundEnabled = true;
   let soundVolume = Number(soundVolumeInput.value) / 100;
   let audioContext = null;
+  let masterGain = null;
+  let sirenSound = null;
+  let engineSound = null;
 
   function resizeCanvas() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -1086,6 +1099,12 @@
     };
   }
 
+  function distanceToDestination(position) {
+    return levels[selectedLevel].trainingRoad
+      ? Math.abs(destination.x - position.x)
+      : Math.abs(destination.x - position.x) + Math.abs(destination.y - position.y);
+  }
+
   function getCollisionBounds(position, axis, length, width) {
     const halfLength = length / 2;
     const halfWidth = width / 2;
@@ -1293,10 +1312,11 @@
     start = levels[index].start;
     destination = levels[index].destination;
     destinationName = levels[index].destinationName;
-    initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
+    collisionStatusTimer = 0;
     remaining = levels[index].seconds;
     score = 0;
     resetPlayer(start);
+    initialDistance = distanceToDestination(getPlayerPosition());
     createTrafficLanes();
     resetTraffic();
     updateLevelMenu();
@@ -1360,60 +1380,229 @@
   function updateSoundControls() {
     soundStatus.textContent = soundEnabled ? "On" : "Off";
     soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    soundToggle.setAttribute("aria-label", soundEnabled ? "Mute sound" : "Unmute sound");
     soundToggle.classList.toggle("is-on", soundEnabled);
+    hudSoundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    hudSoundToggle.setAttribute("aria-label", soundEnabled ? "Mute sound" : "Unmute sound");
+    hudSoundToggle.classList.toggle("is-on", soundEnabled);
+    hudSoundStatus.textContent = soundEnabled ? "SOUND ON" : "SOUND OFF";
     volumeValue.value = `${Math.round(soundVolume * 100)}%`;
+    if (masterGain && audioContext && audioContext.state !== "closed") {
+      masterGain.gain.setTargetAtTime(soundEnabled ? soundVolume : 0, audioContext.currentTime, 0.035);
+    }
+  }
+
+  function getAudioContext() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) return null;
+
+    try {
+      if (audioContext && audioContext.state === "closed") {
+        audioContext = null;
+        masterGain = null;
+      }
+      if (!audioContext) audioContext = new AudioContextConstructor();
+      if (!masterGain) {
+        masterGain = audioContext.createGain();
+        masterGain.gain.value = soundEnabled ? soundVolume : 0;
+        masterGain.connect(audioContext.destination);
+      }
+    } catch (error) {
+      console.error("Could not initialize browser audio.", error);
+      return null;
+    }
+
+    if (audioContext.state !== "running" && audioContext.state !== "closed") {
+      audioContext.resume().catch((error) => {
+        console.error("Could not resume browser audio.", error);
+        disableSound("Audio could not be started.");
+      });
+    }
+    return audioContext;
+  }
+
+  function disableSound(message) {
+    soundEnabled = false;
+    stopGameAudio();
+    updateSoundControls();
+    showToast(message);
+  }
+
+  function stopAudioLoop(loop) {
+    if (!loop || !audioContext) return;
+    const now = audioContext.currentTime;
+    loop.gain.gain.cancelScheduledValues(now);
+    loop.gain.gain.setTargetAtTime(0.0001, now, 0.025);
+    loop.oscillators.forEach((oscillator) => oscillator.stop(now + 0.12));
+  }
+
+  function stopGameAudio() {
+    stopAudioLoop(sirenSound);
+    stopAudioLoop(engineSound);
+    sirenSound = null;
+    engineSound = null;
   }
 
   function playTone(frequency, duration, waveform = "sine", delay = 0) {
     if (!soundEnabled || soundVolume === 0) return;
-    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextConstructor) {
-      soundEnabled = false;
-      updateSoundControls();
-      showToast("Audio is not available in this browser.");
+    const context = getAudioContext();
+    if (!context || !masterGain) {
+      disableSound("Sound is unavailable in this browser.");
       return;
     }
-    if (!audioContext) audioContext = new AudioContextConstructor();
-    if (audioContext.state === "suspended") {
-      audioContext.resume().catch(() => {
-        soundEnabled = false;
-        updateSoundControls();
-        showToast("Audio could not be started.");
-      });
-    }
 
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
-    const startAt = audioContext.currentTime + delay;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const startAt = context.currentTime + delay;
     oscillator.type = waveform;
     oscillator.frequency.setValueAtTime(frequency, startAt);
     gain.gain.setValueAtTime(0.0001, startAt);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, soundVolume * 0.12), startAt + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.12, startAt + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
     oscillator.connect(gain);
-    gain.connect(audioContext.destination);
+    gain.connect(masterGain);
     oscillator.start(startAt);
     oscillator.stop(startAt + duration);
   }
 
+  function startSirenSound() {
+    if (!soundEnabled || sirenSound) return;
+    const context = getAudioContext();
+    if (!context || !masterGain) return;
+
+    const siren = context.createOscillator();
+    const modulation = context.createOscillator();
+    const modulationDepth = context.createGain();
+    const gain = context.createGain();
+    siren.type = "triangle";
+    siren.frequency.value = 720;
+    modulation.type = "sine";
+    modulation.frequency.value = 0.78;
+    modulationDepth.gain.value = 190;
+    gain.gain.value = 0.0001;
+    modulation.connect(modulationDepth);
+    modulationDepth.connect(siren.frequency);
+    siren.connect(gain);
+    gain.connect(masterGain);
+    const now = context.currentTime;
+    gain.gain.setTargetAtTime(0.035, now, 0.12);
+    siren.start(now);
+    modulation.start(now);
+    sirenSound = { gain, oscillators: [siren, modulation] };
+  }
+
+  function updateEngineSound() {
+    if (!soundEnabled || gameState !== GAME_STATES.PLAYING || soundVolume === 0 || player.speed < 8) {
+      if (engineSound) {
+        stopAudioLoop(engineSound);
+        engineSound = null;
+      }
+      return;
+    }
+
+    const context = getAudioContext();
+    if (!context || !masterGain) return;
+    if (!engineSound) {
+      const oscillator = context.createOscillator();
+      const filter = context.createBiquadFilter();
+      const gain = context.createGain();
+      oscillator.type = "sawtooth";
+      oscillator.frequency.value = 70;
+      filter.type = "lowpass";
+      filter.frequency.value = 260;
+      gain.gain.value = 0.0001;
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      oscillator.start();
+      engineSound = { gain, oscillator, oscillators: [oscillator], lastTune: 0 };
+    }
+
+    if (context.currentTime - engineSound.lastTune >= 0.1) {
+      engineSound.lastTune = context.currentTime;
+      engineSound.oscillator.frequency.setTargetAtTime(58 + player.speed * 0.52, context.currentTime, 0.08);
+      engineSound.gain.gain.setTargetAtTime(0.045, context.currentTime, 0.08);
+    }
+  }
+
+  function startGameAudio() {
+    if (!soundEnabled || soundVolume === 0) return;
+    const context = getAudioContext();
+    if (!context) {
+      disableSound("Sound is unavailable in this browser.");
+      return;
+    }
+    startSirenSound();
+    updateEngineSound();
+  }
+
+  function playCollisionSound() {
+    playTone(122, 0.16, "triangle");
+    playTone(72, 0.22, "sawtooth", 0.025);
+  }
+
+  function playCountdownSound(seconds) {
+    playTone(seconds <= 5 ? 960 : 760, 0.085, "sine");
+    if (seconds <= 3) playTone(520, 0.07, "triangle", 0.11);
+  }
+
+  function playLevelCompleteSound() {
+    playTone(620, 0.2, "sine");
+    playTone(790, 0.22, "sine", 0.12);
+    playTone(990, 0.32, "sine", 0.26);
+  }
+
+  function playGameOverSound() {
+    playTone(190, 0.3, "triangle");
+    playTone(130, 0.38, "sine", 0.12);
+  }
+
+  function setSoundEnabled(enabled) {
+    if (soundEnabled === enabled) return;
+    soundEnabled = enabled;
+    if (!enabled) {
+      stopGameAudio();
+      updateSoundControls();
+      return;
+    }
+
+    const context = getAudioContext();
+    if (!context) {
+      disableSound("Sound is unavailable in this browser.");
+      return;
+    }
+    updateSoundControls();
+    if (gameState === GAME_STATES.PLAYING) startGameAudio();
+    else playTone(640, 0.1);
+  }
+
   function updateHud() {
     const position = getPlayerPosition();
-    const distance = levels[selectedLevel].trainingRoad
-      ? Math.abs(destination.x - position.x)
-      : Math.abs(destination.x - position.x) + Math.abs(destination.y - position.y);
+    const distance = distanceToDestination(position);
     const progress = Math.max(0, Math.min(100, Math.round((1 - distance / initialDistance) * 100)));
     distanceDisplay.textContent = `${(distance / 1000).toFixed(2)} km`;
     speedDisplay.textContent = `${Math.round(player.speed * 0.48)} km/h`;
     scoreDisplay.textContent = score.toLocaleString();
     scoreDisplay.classList.toggle("score-negative", score < 0);
-    currentLevelDisplay.textContent = `${String(selectedLevel + 1).padStart(2, "0")} / ${String(levels.length).padStart(2, "0")}`;
-    currentLevelDisplay.setAttribute("aria-label", levels[selectedLevel].name);
+    currentLevelDisplay.textContent = `LEVEL ${String(selectedLevel + 1).padStart(2, "0")} / ${String(levels.length).padStart(2, "0")}`;
+    levelNameDisplay.textContent = levels[selectedLevel].name;
+    currentLevelDisplay.setAttribute("aria-label", `Level ${selectedLevel + 1} of ${levels.length}`);
+    updateCollisionStatus();
     progressBar.style.width = `${progress}%`;
     progressValue.textContent = `${progress}%`;
+    progressTrack.setAttribute("aria-valuenow", String(progress));
     const seconds = Math.max(0, Math.ceil(remaining));
     timerDisplay.textContent = formatTime(seconds);
     timerDisplay.classList.toggle("time-critical", seconds <= 15);
     updateCriticalGuidance(position);
+  }
+
+  function updateCollisionStatus() {
+    const status = collisionStatusTimer > 0 ? "impact" : "clear";
+    if (collisionStatus.dataset.status === status) return;
+    collisionStatus.dataset.status = status;
+    collisionStatusIcon.textContent = status === "impact" ? "!" : "✓";
+    collisionStatusValue.textContent = status === "impact" ? "IMPACT" : "CLEAR";
   }
 
   function updateCriticalGuidance(position) {
@@ -1450,6 +1639,7 @@
     setGameState(finalVictory ? GAME_STATES.FINAL_VICTORY : (won ? GAME_STATES.LEVEL_COMPLETED : GAME_STATES.GAME_OVER));
     criticalGuidance.hidden = true;
     clearControls();
+    stopGameAudio();
     cancelAnimationFrame(frameHandle);
     clearToast();
     const efficiencyBonus = won ? Math.floor(remaining) * EFFICIENCY_BONUS_PER_SECOND : 0;
@@ -1466,8 +1656,7 @@
       finalCompletedLevels.textContent = `${String(selectedLevel + 1).padStart(2, "0")} / ${String(levels.length).padStart(2, "0")}`;
       finalMissionTime.textContent = formatTime(Math.ceil(missionElapsed));
       finalVictoryMessage.textContent = `Congratulations! You completed all ${levels.length} levels and delivered the patient to ${destinationName}.`;
-      playTone(720, 0.2);
-      playTone(940, 0.24, "sine", 0.16);
+      playLevelCompleteSound();
       showMenuScreen("final-victory");
       return;
     }
@@ -1487,8 +1676,8 @@
       ? "Retry Level"
       : 'Retry Level <span aria-hidden="true">→</span>';
     document.getElementById("result-emblem").textContent = won ? "✚" : "◷";
-    playTone(won ? 720 : 220, 0.2);
-    if (won) playTone(940, 0.24, "sine", 0.16);
+    if (won) playLevelCompleteSound();
+    else playGameOverSound();
     showMenuScreen("result");
   }
 
@@ -1504,13 +1693,15 @@
     start = levels[selectedLevel].start;
     destination = levels[selectedLevel].destination;
     destinationName = levels[selectedLevel].destinationName;
-    initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
     resetPlayer(start);
+    initialDistance = distanceToDestination(getPlayerPosition());
     remaining = levels[selectedLevel].seconds;
     score = 0;
     collisionCooldown = COLLISION_GRACE_PERIOD;
     collisionLatched = false;
     collisionEffect = 0;
+    collisionStatusTimer = 0;
+    lastCountdownSecond = Math.ceil(remaining);
     resetTraffic();
     readyLevel.textContent = `LEVEL ${String(selectedLevel + 1).padStart(2, "0")} · ${levels[selectedLevel].name.toUpperCase()}`;
     readyDescription.textContent = `Reach ${destinationName} within ${formatTime(remaining)}.`;
@@ -1532,8 +1723,7 @@
     setGameState(GAME_STATES.PLAYING);
     lastFrame = performance.now();
     overlay.classList.add("is-hidden");
-    playTone(560, 0.1);
-    playTone(760, 0.14, "sine", 0.11);
+    startGameAudio();
     cancelAnimationFrame(frameHandle);
     frameHandle = requestAnimationFrame(loop);
     canvas.focus({ preventScroll: true });
@@ -1543,6 +1733,7 @@
     if (gameState !== GAME_STATES.PLAYING) return;
     setGameState(GAME_STATES.PAUSED, "pause");
     clearControls();
+    stopGameAudio();
     cancelAnimationFrame(frameHandle);
     clearToast();
   }
@@ -1552,6 +1743,7 @@
     setGameState(GAME_STATES.PLAYING);
     overlay.classList.add("is-hidden");
     lastFrame = performance.now();
+    startGameAudio();
     frameHandle = requestAnimationFrame(loop);
     canvas.focus({ preventScroll: true });
   }
@@ -1577,12 +1769,14 @@
 
   function exitToMainMenu() {
     setGameState(GAME_STATES.MAIN_MENU, "home");
+    stopGameAudio();
     cancelAnimationFrame(frameHandle);
     clearToast();
     resetPlayer(start);
     collisionCooldown = 0;
     collisionLatched = false;
     collisionEffect = 0;
+    collisionStatusTimer = 0;
     remaining = levels[selectedLevel].seconds;
     score = 0;
     missionElapsed = 0;
@@ -1676,8 +1870,15 @@
       return;
     }
 
+    const countdownSecond = Math.ceil(remaining);
+    if (countdownSecond < lastCountdownSecond) {
+      lastCountdownSecond = countdownSecond;
+      if (countdownSecond > 0 && countdownSecond <= 10) playCountdownSound(countdownSecond);
+    }
+
     collisionCooldown = Math.max(0, collisionCooldown - delta);
     collisionEffect = Math.max(0, collisionEffect - delta);
+    collisionStatusTimer = Math.max(0, collisionStatusTimer - delta);
     if (toastTimer > 0) {
       toastTimer -= delta;
       if (toastTimer <= 0) toast.classList.remove("visible");
@@ -1722,13 +1923,15 @@
       if (collisionCooldown === 0) {
         collisionCooldown = COLLISION_REPEAT_DELAY;
         collisionEffect = COLLISION_FEEDBACK_DURATION;
+        collisionStatusTimer = COLLISION_STATUS_DURATION;
         remaining = Math.max(0, remaining - COLLISION_PENALTY_SECONDS);
         score -= COLLISION_SCORE_PENALTY;
         showToast(`COLLISION · −${COLLISION_PENALTY_SECONDS} SEC · −${COLLISION_SCORE_PENALTY} PTS`);
-        playTone(170, 0.2, "triangle");
+        playCollisionSound();
       }
     }
 
+    updateEngineSound();
     updateHud();
     if (remaining <= 0) {
       remaining = 0;
@@ -1819,13 +2022,16 @@
     button.addEventListener("click", () => setLevel(Number(button.dataset.selectLevel)));
   });
   soundToggle.addEventListener("click", () => {
-    soundEnabled = !soundEnabled;
-    updateSoundControls();
-    if (soundEnabled) playTone(640, 0.1);
+    setSoundEnabled(!soundEnabled);
+  });
+  hudSoundToggle.addEventListener("click", () => {
+    setSoundEnabled(!soundEnabled);
   });
   soundVolumeInput.addEventListener("input", () => {
     soundVolume = Number(soundVolumeInput.value) / 100;
     updateSoundControls();
+    if (soundVolume === 0) stopGameAudio();
+    else if (soundEnabled && gameState === GAME_STATES.PLAYING) startGameAudio();
   });
   window.addEventListener("resize", resizeCanvas);
   setGameState(GAME_STATES.MAIN_MENU);

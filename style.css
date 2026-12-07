@@ -64,16 +64,38 @@ h1 span { color: var(--lime); }
 .call-sign strong { font-size: 11px; letter-spacing: 1px; }
 
 .game-panel { overflow: hidden; border: 1px solid #2a3942; border-radius: 12px; background: var(--panel); box-shadow: 0 22px 65px rgba(0, 0, 0, .24); }
-.hud { min-height: 70px; padding: 11px 20px; gap: 8px; }
-.hud-item { gap: 7px; flex-shrink: 0; }
+.hud {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) minmax(68px, .8fr) minmax(125px, 1.45fr) minmax(100px, 1fr) minmax(82px, .85fr) auto;
+  grid-template-areas: "timer score level collision sound pause" "destination destination distance speed progress progress";
+  min-height: 102px;
+  padding: 11px 18px;
+  column-gap: 12px;
+  row-gap: 10px;
+}
+.hud-item { min-width: 0; gap: 7px; }
+.timer-hud { grid-area: timer; }
+.score-hud { grid-area: score; }
+.level-hud { grid-area: level; }
+.collision-hud { grid-area: collision; }
+.destination-hud { grid-area: destination; }
+.distance-hud { grid-area: distance; }
+.speed-hud { grid-area: speed; }
 .hud-icon { color: var(--lime); font-size: 19px; line-height: 1; }
 .target-icon { font-size: 22px; }
 .hud-copy small { display: block; margin-bottom: 4px; color: #819198; font-size: 8px; letter-spacing: 1px; }
-.hud-copy strong { display: block; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.hud-copy strong { display: block; overflow: hidden; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .hud-copy strong.time-critical { color: #ff9a79; }
 .hud-copy strong.score-negative { color: #ff9a79; }
-.hud-separator { height: 30px; width: 1px; flex: 0 0 1px; background: #34434c; }
-.mission-progress { flex: 1; min-width: 115px; margin-left: auto; max-width: 190px; }
+.hud-separator { display: none; }
+.collision-hud[data-status="impact"] .collision-icon,
+.collision-hud[data-status="impact"] .hud-copy strong { color: #ff9a79; }
+.collision-hud .collision-icon { display: grid; width: 17px; height: 17px; place-items: center; border: 1px solid currentColor; border-radius: 50%; color: #9dc96c; font-size: 10px; font-weight: 800; }
+.hud-sound-button { grid-area: sound; justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 5px 8px; border: 1px solid #40515a; border-radius: 5px; background: #24333b; color: #b6c4be; font-size: 8px; font-weight: 750; letter-spacing: .5px; cursor: pointer; }
+.hud-sound-button:hover, .hud-sound-button.is-on { border-color: rgba(200, 237, 118, .55); color: var(--lime); }
+.hud-sound-icon { font-size: 14px; line-height: 1; }
+.pause-button { grid-area: pause; }
+.mission-progress { grid-area: progress; min-width: 0; max-width: none; margin: 0; }
 .progress-label { display: flex; justify-content: space-between; margin-bottom: 8px; color: #819198; font-size: 8px; letter-spacing: .9px; }
 .progress-label strong { color: #dce5dc; font-size: 9px; }
 .progress-track { height: 4px; overflow: hidden; border-radius: 5px; background: #34434c; }
@@ -133,25 +155,21 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
   .mission-subtitle { max-width: 260px; font-size: 11px; }
   .call-sign { padding: 7px 9px; }
   .hud {
-    display: grid;
-    grid-template-columns: max-content max-content max-content minmax(0, 1fr) max-content;
-    grid-template-areas: "timer score level . pause" "speed speed progress progress progress";
-    min-height: 84px;
-    padding: 8px 10px;
-    gap: 8px;
+    grid-template-columns: minmax(0, .95fr) minmax(0, .75fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
+    grid-template-areas: "timer score level level sound pause" "collision collision speed speed speed speed" "progress progress progress progress progress progress";
+    min-height: 128px;
+    padding: 9px 10px;
+    column-gap: 8px;
+    row-gap: 9px;
   }
-  .timer-hud { grid-area: timer; }
-  .score-hud { grid-area: score; }
-  .level-hud { grid-area: level; }
-  .speed-hud { grid-area: speed; }
-  .mission-progress { grid-area: progress; min-width: 0; max-width: none; margin-left: 0; }
-  .pause-button { grid-area: pause; }
   .hud-item { gap: 6px; }
   .hud-icon { font-size: 16px; }
   .hud-copy small { font-size: 7px; letter-spacing: .6px; }
   .hud-copy strong { font-size: 10px; }
-  .destination-hud, .distance-hud, .hud > .hud-separator { display: none; }
+  .destination-hud, .distance-hud { display: none; }
   .progress-label { font-size: 7px; }
+  .hud-sound-button { justify-self: center; min-height: 28px; padding: 4px 6px; }
+  .hud-sound-icon { font-size: 13px; }
   .game-footer { min-height: 47px; padding: 0 12px; }
   .controls-hint { gap: 6px; font-size: 8px; }
   .hint-divider, .controls-hint > span:last-child { display: none; }
@@ -171,9 +189,12 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
   .mission-heading { margin-top: 16px; }
   .call-sign { gap: 6px; }
   .call-icon { font-size: 17px; }
-  .hud { min-height: 78px; padding: 7px 8px; column-gap: 5px; row-gap: 7px; }
+  .hud { min-height: 124px; padding: 8px; column-gap: 5px; row-gap: 8px; }
   .score-hud .hud-icon, .level-hud .hud-icon { display: none; }
   .hud-copy strong { font-size: 9px; }
+  #hud-sound-status { display: none; }
+  .hud-sound-button { min-width: 28px; justify-content: center; padding: 4px; }
+  .collision-hud .hud-copy strong { font-size: 9px; }
   .progress-label { letter-spacing: .3px; }
   .game-footer { padding: 0 8px; }
   .controls-hint { font-size: 7px; }

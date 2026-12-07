@@ -50,7 +50,11 @@
           <span class="hud-separator" aria-hidden="true"></span>
           <div class="hud-item level-hud">
             <span class="hud-icon" aria-hidden="true">▤</span>
-            <span class="hud-copy"><small>LEVEL</small><strong id="current-level">01 / 03</strong></span>
+            <span class="hud-copy"><small id="current-level">LEVEL 01 / 04</small><strong id="level-name">Training Road</strong></span>
+          </div>
+          <div class="hud-item collision-hud" id="collision-status" data-status="clear" aria-label="Collision status" aria-live="polite">
+            <span class="hud-icon collision-icon" id="collision-status-icon" aria-hidden="true">✓</span>
+            <span class="hud-copy"><small>COLLISION</small><strong id="collision-status-value">CLEAR</strong></span>
           </div>
           <span class="hud-separator" aria-hidden="true"></span>
           <div class="hud-item destination-hud">
@@ -69,8 +73,9 @@
           </div>
           <div class="mission-progress" aria-label="Mission progress">
             <div class="progress-label"><span>ROUTE PROGRESS</span><strong id="progress-value">0%</strong></div>
-            <div class="progress-track"><span id="progress-bar"></span></div>
+            <div class="progress-track" id="progress-track" role="progressbar" aria-label="Mission progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-bar"></span></div>
           </div>
+          <button class="hud-sound-button" id="hud-sound-toggle" type="button" aria-label="Unmute sound" aria-pressed="false"><span class="hud-sound-icon" aria-hidden="true">♪</span><span id="hud-sound-status">SOUND OFF</span></button>
           <button class="pause-button" id="pause-button" type="button" aria-label="Pause game">Ⅱ <span>PAUSE</span></button>
         </div>
 
@@ -214,11 +219,11 @@
                 <h2 id="settings-title">Sound <span>settings.</span></h2>
                 <p>Choose how much of the emergency response you hear.</p>
                 <div class="setting-row">
-                  <div><strong>Sound effects</strong><small>Dispatch tones and traffic alerts</small></div>
-                  <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="false"><span id="sound-status">Off</span><span class="toggle-track"><span></span></span></button>
+                  <div><strong>Sound effects</strong><small>Ambulance, siren, collisions, and alerts</small></div>
+                  <button class="sound-toggle" id="sound-toggle" type="button" aria-label="Unmute sound" aria-pressed="false"><span id="sound-status">Off</span><span class="toggle-track"><span></span></span></button>
                 </div>
                 <label class="volume-setting" for="sound-volume"><span><strong>Master volume</strong><output id="volume-value" for="sound-volume">45%</output></span><input id="sound-volume" type="range" min="0" max="100" value="45"></label>
-                <p class="settings-note">Dispatch tones and traffic alerts play during a mission.</p>
+                <p class="settings-note">Engine, siren, countdown, collision, and dispatch cues play during a mission.</p>
                 <button class="start-button settings-done-button" type="button" data-open-screen="home">Done <span aria-hidden="true">✓</span></button>
               </div>
             </section>
