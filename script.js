@@ -78,6 +78,7 @@
     { name: "Emergency Rush", start: { x: 110, y: 590 }, destination: { x: 860, y: 110 }, destinationName: "Riverside Emergency Center", mapLabel: "RIVERSIDE", seconds: 38, cityTraffic: true, emergencyRush: true, trafficLimit: 88, initialTrafficPerLane: 1, trafficSpeedMultiplier: 1.65, trafficSpawnInterval: [1.6, 2.4], trafficSpawnClearance: 230 },
     { name: "Critical Mission", start: { x: 1110, y: 110 }, startDirection: "down", destination: { x: 360, y: 590 }, destinationName: "Central Trauma Center", mapLabel: "TRAUMA", seconds: 30, cityTraffic: true, finalRoute: true, criticalMission: true, routeHints: [{ x: 1110, y: 350, direction: "left", turn: "RIGHT" }, { x: 860, y: 350, direction: "down", turn: "LEFT" }, { x: 860, y: 590, direction: "left", turn: "RIGHT" }], trafficLimit: 96, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.82, trafficSpawnInterval: [1.15, 1.7], trafficSpawnClearance: 210 }
   ];
+  const campaignLevelScores = levels.map(() => 0);
   function loadHighestUnlockedLevelIndex() {
     try {
       const savedIndex = Number(window.localStorage.getItem(LEVEL_PROGRESS_KEY));
@@ -1650,6 +1651,7 @@
     const efficiencyBonus = won ? Math.floor(remaining) * EFFICIENCY_BONUS_PER_SECOND : 0;
     if (won) {
       score += MISSION_REWARD_POINTS + efficiencyBonus;
+      campaignLevelScores[selectedLevel] = score;
       updateHud();
       distanceDisplay.textContent = "0.00 km";
       progressBar.style.width = "100%";
@@ -1657,7 +1659,8 @@
       unlockNextLevel();
     }
     if (finalVictory) {
-      finalTotalScore.textContent = score.toLocaleString();
+      const campaignTotal = campaignLevelScores.reduce((total, levelScore) => total + levelScore, 0);
+      finalTotalScore.textContent = campaignTotal.toLocaleString();
       finalCompletedLevels.textContent = `${String(selectedLevel + 1).padStart(2, "0")} / ${String(levels.length).padStart(2, "0")}`;
       finalMissionTime.textContent = formatTime(Math.ceil(missionElapsed));
       finalVictoryMessage.textContent = `Congratulations! You completed all ${levels.length} levels and delivered the patient to ${destinationName}.`;
@@ -1688,6 +1691,7 @@
 
   function startGame() {
     if (gameState !== GAME_STATES.MAIN_MENU) return;
+    campaignLevelScores.fill(0);
     prepareMission();
   }
 
@@ -1767,6 +1771,7 @@
 
   function playAgain() {
     if (gameState !== GAME_STATES.FINAL_VICTORY) return;
+    campaignLevelScores.fill(0);
     setLevel(0);
     prepareMission();
     beginMission();
