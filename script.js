@@ -28,6 +28,7 @@
   const roadXs = [110, 360, 610, 860, 1110];
   const roadYs = [110, 350, 590];
   const AMBULANCE_COLLISION_SIZE = Object.freeze({ length: 58, width: 32 });
+  const DESTINATION_MARKER_SIZE = Object.freeze({ length: 42, width: 44 });
   const SAME_LANE_COLLISION_TOLERANCE = 12;
   const COLLISION_GRACE_PERIOD = 1.25;
   const COLLISION_PENALTY_SECONDS = 3;
@@ -733,6 +734,22 @@
     });
   }
 
+  function ambulanceReachedDestination(position) {
+    const ambulanceBounds = getOrientedBox(
+      position,
+      AMBULANCE_COLLISION_SIZE.length,
+      AMBULANCE_COLLISION_SIZE.width,
+      player.angle
+    );
+    const destinationBounds = getOrientedBox(
+      destination,
+      DESTINATION_MARKER_SIZE.length,
+      DESTINATION_MARKER_SIZE.width,
+      0
+    );
+    return orientedBoxesOverlap(ambulanceBounds, destinationBounds);
+  }
+
   function draw(time = 0) {
     if (!ctx) return;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -897,6 +914,11 @@
     clearControls();
     cancelAnimationFrame(frameHandle);
     clearToast();
+    if (won) {
+      distanceDisplay.textContent = "0.00 km";
+      progressBar.style.width = "100%";
+      progressValue.textContent = "100%";
+    }
     document.getElementById("result-kicker").textContent = won ? "MISSION COMPLETE · WELL DONE" : "DISPATCH CALL · TRY AGAIN";
     document.getElementById("result-title").innerHTML = won ? "Patient <span>delivered.</span>" : "Time <span>is up.</span>";
     document.getElementById("result-description").textContent = won
@@ -1097,7 +1119,7 @@
     }
 
     updateHud();
-    if (Math.abs(destination.x - player.x) < 27 && Math.abs(destination.y - player.y) < 27) finish(true);
+    if (ambulanceReachedDestination(position)) finish(true);
   }
 
   function loop(now) {
