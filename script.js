@@ -20,6 +20,9 @@
   const currentLevelDisplay = document.getElementById("current-level");
   const nextLevelButton = document.getElementById("next-level-button");
   const resultRetryButton = document.getElementById("result-retry");
+  const resultFinalScore = document.getElementById("result-final-score");
+  const resultRemainingTime = document.getElementById("result-remaining-time");
+  const resultMissionStatus = document.getElementById("result-mission-status");
   const distanceDisplay = document.getElementById("distance");
   const speedDisplay = document.getElementById("speed");
   const progressBar = document.getElementById("progress-bar");
@@ -44,6 +47,7 @@
   const COLLISION_FEEDBACK_DURATION = 0.65;
   const MISSION_REWARD_POINTS = 1000;
   const EFFICIENCY_BONUS_PER_SECOND = 25;
+  const LEVEL_PROGRESS_KEY = "ambulance-route-highest-unlocked-level";
   const MAX_SPEED = 210;
   const ACCELERATION = 135;
   const BRAKING = 280;
@@ -55,6 +59,18 @@
     { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 60, cityTraffic: true, trafficLimit: 80, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.4, trafficSpawnInterval: [2.2, 3.8], trafficSpawnClearance: 200 },
     { name: "Westside Urgent", start: { x: 110, y: 110 }, destination: { x: 860, y: 590 }, destinationName: "Westside Trauma Centre", mapLabel: "WESTSIDE", seconds: 65 }
   ];
+  function loadHighestUnlockedLevelIndex() {
+    try {
+      const savedIndex = Number(window.localStorage.getItem(LEVEL_PROGRESS_KEY));
+      return Number.isInteger(savedIndex) && savedIndex >= 1
+        ? Math.min(savedIndex, levels.length - 1)
+        : 1;
+    } catch (error) {
+      console.error("Could not load unlocked level progress.", error);
+      return 1;
+    }
+  }
+  let highestUnlockedLevelIndex = loadHighestUnlockedLevelIndex();
   const GAME_STATES = Object.freeze({
     MAIN_MENU: "main-menu",
     READY: "ready",
@@ -1029,16 +1045,24 @@
     canvas.setAttribute("aria-label", `Top-down city map. Use left and right to steer, up to accelerate, and down to brake to ${level.destinationName}.`);
 
     document.querySelectorAll("[data-level-card]").forEach((card) => {
-      const selected = Number(card.dataset.levelCard) === selectedLevel;
+      const levelIndex = Number(card.dataset.levelCard);
+      const selected = levelIndex === selectedLevel;
+      const unlocked = levelIndex <= highestUnlockedLevelIndex;
       card.classList.toggle("is-selected", selected);
-      card.querySelector(".level-selection-label").textContent = selected ? "SELECTED" : "AVAILABLE";
+      card.classList.toggle("is-locked", !unlocked);
+      card.querySelector(".level-selection-label").textContent = selected ? "SELECTED" : (unlocked ? "AVAILABLE" : "LOCKED");
       const button = card.querySelector(".level-select-button");
+      button.disabled = !unlocked;
+      button.setAttribute("aria-disabled", String(!unlocked));
       button.setAttribute("aria-pressed", String(selected));
-      button.innerHTML = selected ? 'Selected <span aria-hidden="true">✓</span>' : 'Select route <span aria-hidden="true">→</span>';
+      button.innerHTML = selected
+        ? 'Selected <span aria-hidden="true">✓</span>'
+        : (unlocked ? 'Select route <span aria-hidden="true">→</span>' : "Locked");
     });
   }
 
   function setLevel(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= levels.length || index > highestUnlockedLevelIndex) return;
     selectedLevel = index;
     start = levels[index].start;
     destination = levels[index].destination;
@@ -1052,6 +1076,20 @@
     updateLevelMenu();
     updateHud();
     draw(performance.now());
+  }
+
+  function unlockNextLevel() {
+    const nextLevelIndex = selectedLevel + 1;
+    if (nextLevelIndex >= levels.length || nextLevelIndex <= highestUnlockedLevelIndex) return;
+
+    highestUnlockedLevelIndex = nextLevelIndex;
+    try {
+      window.localStorage.setItem(LEVEL_PROGRESS_KEY, String(highestUnlockedLevelIndex));
+    } catch (error) {
+      console.error("Could not save unlocked level progress.", error);
+      showToast("Level progress could not be saved in this browser.");
+    }
+    updateLevelMenu();
   }
 
   function resetPlayer(position) {
@@ -1163,13 +1201,17 @@
       distanceDisplay.textContent = "0.00 km";
       progressBar.style.width = "100%";
       progressValue.textContent = "100%";
+      unlockNextLevel();
     }
     document.getElementById("result-kicker").textContent = won ? "LEVEL COMPLETED · MISSION SUCCESS" : "GAME OVER · RESPONSE WINDOW CLOSED";
     document.getElementById("result-title").innerHTML = won ? "Level <span>completed.</span>" : "Game <span>over.</span>";
+    resultFinalScore.textContent = score.toLocaleString();
+    resultRemainingTime.textContent = formatTime(Math.max(0, Math.ceil(remaining)));
+    resultMissionStatus.textContent = won ? "COMPLETED" : "FAILED";
     document.getElementById("result-description").textContent = won
-      ? `You reached ${destinationName}. Rescue award: ${MISSION_REWARD_POINTS.toLocaleString()} points; efficiency bonus: ${efficiencyBonus.toLocaleString()} points. Final score: ${score.toLocaleString()}.`
-      : `The route took too long to reach ${destinationName}. Final score: ${score.toLocaleString()}.`;
-    const hasNextLevel = won && selectedLevel < levels.length - 1;
+      ? `You reached ${destinationName}. Rescue award: ${MISSION_REWARD_POINTS.toLocaleString()} points; efficiency bonus: ${efficiencyBonus.toLocaleString()} points.`
+      : `The route took too long to reach ${destinationName}.`;
+    const hasNextLevel = won && selectedLevel < highestUnlockedLevelIndex;
     nextLevelButton.hidden = !hasNextLevel;
     resultRetryButton.classList.toggle("start-button", !hasNextLevel);
     resultRetryButton.classList.toggle("text-button", hasNextLevel);
@@ -1247,7 +1289,7 @@
   }
 
   function loadNextLevel() {
-    if (gameState !== GAME_STATES.LEVEL_COMPLETED || selectedLevel >= levels.length - 1) return;
+    if (gameState !== GAME_STATES.LEVEL_COMPLETED || selectedLevel >= highestUnlockedLevelIndex) return;
     setLevel(selectedLevel + 1);
     prepareMission();
   }
