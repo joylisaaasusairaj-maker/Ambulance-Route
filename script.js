@@ -27,9 +27,12 @@
   const HEIGHT = 700;
   const roadXs = [110, 360, 610, 860, 1110];
   const roadYs = [110, 350, 590];
-  const AMBULANCE_COLLISION_SIZE = Object.freeze({ length: 52, width: 22 });
+  const AMBULANCE_COLLISION_SIZE = Object.freeze({ length: 58, width: 32 });
   const SAME_LANE_COLLISION_TOLERANCE = 12;
   const COLLISION_GRACE_PERIOD = 1.25;
+  const COLLISION_PENALTY_SECONDS = 3;
+  const COLLISION_REPEAT_DELAY = 0.75;
+  const COLLISION_FEEDBACK_DURATION = 0.65;
   const MAX_SPEED = 210;
   const ACCELERATION = 135;
   const BRAKING = 280;
@@ -82,7 +85,9 @@
   let running = false;
   let remaining = 75;
   let lastFrame = 0;
-  let hitCooldown = 0;
+  let collisionCooldown = 0;
+  let collisionLatched = false;
+  let collisionEffect = 0;
   let toastTimer = 0;
   let frameHandle = 0;
   let soundEnabled = false;
@@ -639,6 +644,13 @@
       ctx.fill();
     }
 
+    if (collisionEffect > 0) {
+      ctx.strokeStyle = `rgba(255,84,76,${collisionEffect / COLLISION_FEEDBACK_DURATION})`;
+      ctx.lineWidth = 2.5;
+      roundedRect(-length / 2 - 2, -width / 2 - 2, length + 4, width + 4, 8);
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
@@ -665,23 +677,59 @@
     return first.left < second.right && first.right > second.left && first.top < second.bottom && first.bottom > second.top;
   }
 
+  function getOrientedBox(position, length, width, angle) {
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    return {
+      x: position.x,
+      y: position.y,
+      halfLength: length / 2,
+      halfWidth: width / 2,
+      forward: { x: cosine, y: sine },
+      side: { x: -sine, y: cosine }
+    };
+  }
+
+  function orientedBoxesOverlap(first, second) {
+    const centerX = second.x - first.x;
+    const centerY = second.y - first.y;
+    const axes = [first.forward, first.side, second.forward, second.side];
+    return axes.every((axis) => {
+      const centerDistance = Math.abs(centerX * axis.x + centerY * axis.y);
+      const firstRadius = first.halfLength * Math.abs(first.forward.x * axis.x + first.forward.y * axis.y)
+        + first.halfWidth * Math.abs(first.side.x * axis.x + first.side.y * axis.y);
+      const secondRadius = second.halfLength * Math.abs(second.forward.x * axis.x + second.forward.y * axis.y)
+        + second.halfWidth * Math.abs(second.side.x * axis.x + second.side.y * axis.y);
+      return centerDistance <= firstRadius + secondRadius;
+    });
+  }
+
+  function getTrafficAngle(vehicle) {
+    if (vehicle.axis === "horizontal") return vehicle.direction < 0 ? Math.PI : 0;
+    return vehicle.direction < 0 ? -Math.PI / 2 : Math.PI / 2;
+  }
+
   function ambulanceHitsTraffic(position) {
-    const ambulanceBounds = getCollisionBounds(
+    const ambulanceBounds = getOrientedBox(
       position,
-      player.axis,
       AMBULANCE_COLLISION_SIZE.length,
-      AMBULANCE_COLLISION_SIZE.width
+      AMBULANCE_COLLISION_SIZE.width,
+      player.angle
     );
     return traffic.some((car) => {
-      const carPosition = { x: car.x, y: car.y };
-      const carBounds = getCollisionBounds(carPosition, car.axis, car.width, car.height);
+      const carBounds = getOrientedBox(
+        { x: car.x, y: car.y },
+        car.width,
+        car.height,
+        getTrafficAngle(car)
+      );
       if (car.axis === player.axis) {
         const laneDifference = player.axis === "horizontal"
           ? Math.abs(car.y - position.y)
           : Math.abs(car.x - position.x);
         if (laneDifference > SAME_LANE_COLLISION_TOLERANCE) return false;
       }
-      return overlaps(ambulanceBounds, carBounds);
+      return orientedBoxesOverlap(ambulanceBounds, carBounds);
     });
   }
 
@@ -697,6 +745,10 @@
       drawCar(car, rotation);
     });
     drawAmbulance(time);
+    if (collisionEffect > 0) {
+      ctx.fillStyle = `rgba(209,57,51,${0.12 * collisionEffect / COLLISION_FEEDBACK_DURATION})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
   }
 
   function nearest(values, value) {
@@ -865,7 +917,9 @@
     initialDistance = Math.abs(destination.x - start.x) + Math.abs(destination.y - start.y);
     resetPlayer(start);
     remaining = levels[selectedLevel].seconds;
-    hitCooldown = COLLISION_GRACE_PERIOD;
+    collisionCooldown = COLLISION_GRACE_PERIOD;
+    collisionLatched = false;
+    collisionEffect = 0;
     resetTraffic();
     running = true;
     lastFrame = performance.now();
@@ -903,7 +957,9 @@
     cancelAnimationFrame(frameHandle);
     clearToast();
     resetPlayer(start);
-    hitCooldown = 0;
+    collisionCooldown = 0;
+    collisionLatched = false;
+    collisionEffect = 0;
     remaining = levels[selectedLevel].seconds;
     updateHud();
     showMenuScreen("home");
@@ -988,7 +1044,8 @@
       return;
     }
 
-    hitCooldown = Math.max(0, hitCooldown - delta);
+    collisionCooldown = Math.max(0, collisionCooldown - delta);
+    collisionEffect = Math.max(0, collisionEffect - delta);
     if (toastTimer > 0) {
       toastTimer -= delta;
       if (toastTimer <= 0) toast.classList.remove("visible");
@@ -1024,13 +1081,18 @@
       if (player.y === 52 || player.y === HEIGHT - 52) player.speed = 0;
     }
 
-    if (hitCooldown === 0) {
-      const position = getPlayerPosition();
-      if (ambulanceHitsTraffic(position)) {
-        hitCooldown = 1.1;
-        remaining = Math.max(0, remaining - 3);
-        showToast("Traffic delay  ·  −3 seconds");
-        playTone(190, 0.18, "triangle");
+    const position = getPlayerPosition();
+    const isColliding = ambulanceHitsTraffic(position);
+    if (!isColliding) {
+      collisionLatched = false;
+    } else if (!collisionLatched) {
+      collisionLatched = true;
+      if (collisionCooldown === 0) {
+        collisionCooldown = COLLISION_REPEAT_DELAY;
+        collisionEffect = COLLISION_FEEDBACK_DURATION;
+        remaining = Math.max(0, remaining - COLLISION_PENALTY_SECONDS);
+        showToast(`COLLISION · −${COLLISION_PENALTY_SECONDS} SECONDS`);
+        playTone(170, 0.2, "triangle");
       }
     }
 
