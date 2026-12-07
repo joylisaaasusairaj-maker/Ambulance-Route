@@ -27,6 +27,10 @@
   const speedDisplay = document.getElementById("speed");
   const progressBar = document.getElementById("progress-bar");
   const progressValue = document.getElementById("progress-value");
+  const criticalGuidance = document.getElementById("critical-guidance");
+  const criticalGuidanceKicker = document.getElementById("critical-guidance-kicker");
+  const criticalGuidanceTurn = document.getElementById("critical-guidance-turn");
+  const criticalGuidanceNote = document.getElementById("critical-guidance-note");
   const toast = document.getElementById("toast");
   const soundToggle = document.getElementById("sound-toggle");
   const soundStatus = document.getElementById("sound-status");
@@ -58,7 +62,7 @@
     { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 120, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
     { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 60, cityTraffic: true, trafficLimit: 80, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.4, trafficSpawnInterval: [2.2, 3.8], trafficSpawnClearance: 200 },
     { name: "Emergency Rush", start: { x: 110, y: 590 }, destination: { x: 860, y: 110 }, destinationName: "Riverside Emergency Center", mapLabel: "RIVERSIDE", seconds: 38, cityTraffic: true, emergencyRush: true, trafficLimit: 88, initialTrafficPerLane: 1, trafficSpeedMultiplier: 1.65, trafficSpawnInterval: [1.6, 2.4], trafficSpawnClearance: 230 },
-    { name: "Critical Mission", start: { x: 1110, y: 110 }, destination: { x: 360, y: 590 }, destinationName: "Central Trauma Center", mapLabel: "TRAUMA", seconds: 30, cityTraffic: true, finalRoute: true, criticalMission: true, trafficLimit: 96, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.82, trafficSpawnInterval: [1.15, 1.7], trafficSpawnClearance: 210 }
+    { name: "Critical Mission", start: { x: 1110, y: 110 }, startDirection: "down", destination: { x: 360, y: 590 }, destinationName: "Central Trauma Center", mapLabel: "TRAUMA", seconds: 30, cityTraffic: true, finalRoute: true, criticalMission: true, routeHints: [{ x: 1110, y: 350, direction: "left", turn: "RIGHT" }, { x: 860, y: 350, direction: "down", turn: "LEFT" }, { x: 860, y: 590, direction: "left", turn: "RIGHT" }], trafficLimit: 96, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.82, trafficSpawnInterval: [1.15, 1.7], trafficSpawnClearance: 210 }
   ];
   function loadHighestUnlockedLevelIndex() {
     try {
@@ -82,6 +86,7 @@
   });
   const MAIN_MENU_SCREENS = ["home", "levels", "instructions", "settings"];
   let selectedLevel = 0;
+  let criticalRouteStep = 0;
   let start = levels[selectedLevel].start;
   let destination = levels[selectedLevel].destination;
   let destinationName = levels[selectedLevel].destinationName;
@@ -1278,6 +1283,7 @@
   function setLevel(index) {
     if (!Number.isInteger(index) || index < 0 || index >= levels.length || index > highestUnlockedLevelIndex) return;
     selectedLevel = index;
+    criticalRouteStep = 0;
     start = levels[index].start;
     destination = levels[index].destination;
     destinationName = levels[index].destinationName;
@@ -1307,11 +1313,12 @@
   }
 
   function resetPlayer(position) {
+    const direction = levels[selectedLevel].startDirection || "right";
     player.x = position.x;
     player.y = position.y;
-    player.axis = "horizontal";
-    player.direction = "right";
-    player.angle = directionAngles.right;
+    player.axis = directions[direction].axis;
+    player.direction = direction;
+    player.angle = directionAngles[direction];
     player.speed = 0;
     player.steering = 0;
     player.lateralOffset = 0;
@@ -1400,11 +1407,41 @@
     const seconds = Math.max(0, Math.ceil(remaining));
     timerDisplay.textContent = formatTime(seconds);
     timerDisplay.classList.toggle("time-critical", seconds <= 15);
+    updateCriticalGuidance(position);
+  }
+
+  function updateCriticalGuidance(position) {
+    const level = levels[selectedLevel];
+    if (!level.criticalMission || gameState !== GAME_STATES.PLAYING) {
+      criticalGuidance.hidden = true;
+      return;
+    }
+
+    criticalGuidance.hidden = false;
+    while (criticalRouteStep < level.routeHints.length) {
+      const hint = level.routeHints[criticalRouteStep];
+      const atTurn = Math.abs(position.x - hint.x) <= 24 && Math.abs(position.y - hint.y) <= 24;
+      if (!atTurn || player.direction !== hint.direction) break;
+      criticalRouteStep += 1;
+    }
+
+    if (criticalRouteStep >= level.routeHints.length) {
+      criticalGuidanceKicker.textContent = "FINAL APPROACH";
+      criticalGuidanceTurn.textContent = "STRAIGHT";
+      criticalGuidanceNote.textContent = `TO ${destinationName.toUpperCase()}`;
+      return;
+    }
+
+    const nextTurn = level.routeHints[criticalRouteStep];
+    criticalGuidanceKicker.textContent = "NEXT JUNCTION";
+    criticalGuidanceTurn.textContent = nextTurn.turn;
+    criticalGuidanceNote.textContent = "FOLLOW THE ROUTE";
   }
 
   function finish(won) {
     if (gameState !== GAME_STATES.PLAYING) return;
     setGameState(won ? GAME_STATES.LEVEL_COMPLETED : GAME_STATES.GAME_OVER);
+    criticalGuidance.hidden = true;
     clearControls();
     cancelAnimationFrame(frameHandle);
     clearToast();
@@ -1445,6 +1482,7 @@
 
   function prepareMission() {
     clearToast();
+    criticalRouteStep = 0;
     start = levels[selectedLevel].start;
     destination = levels[selectedLevel].destination;
     destinationName = levels[selectedLevel].destinationName;
@@ -1461,7 +1499,7 @@
     readyInstructions.textContent = levels[selectedLevel].trainingRoad
       ? "Two-lane road: ↑/W accelerate, ↓/S brake, ←/A or →/D steer. Stay in lane and avoid traffic; collisions cost 3 seconds."
       : (levels[selectedLevel].criticalMission
-        ? "Critical response: follow four turns through dense, fast traffic. Watch for roadworks, flashing detours, buses, and trucks; brake before junctions. Collisions cost 3 seconds."
+        ? "Critical response: follow the live turn prompts through three junctions. Watch for roadworks, flashing detours, buses, and trucks; brake before turns. Collisions cost 3 seconds."
         : (levels[selectedLevel].emergencyRush
           ? "Follow four tight turns to Riverside Emergency Center. Accelerate between junctions, brake before turns, and steer through faster stop-go traffic and roadwork barriers."
           : (levels[selectedLevel].cityTraffic

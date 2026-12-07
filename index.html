@@ -78,6 +78,11 @@
           <canvas id="game-canvas" width="1200" height="700" aria-label="Top-down city map. Use left and right to steer, up to accelerate, and down to brake."></canvas>
           <div class="map-label map-label-a"><span class="map-pin" aria-hidden="true">+</span> <span id="area-map-name">TRAINING ROAD</span></div>
           <div class="map-label map-label-b"><span class="map-pin hospital-pin" aria-hidden="true">✚</span> <span id="destination-map-name">ST. MARY'S</span></div>
+          <aside class="critical-guidance" id="critical-guidance" aria-label="Critical Mission turn guidance" aria-live="polite" hidden>
+            <span class="critical-guidance-mark" aria-hidden="true">↱</span>
+            <span class="critical-guidance-copy"><small id="critical-guidance-kicker">NEXT JUNCTION</small><strong id="critical-guidance-turn">RIGHT</strong></span>
+            <span class="critical-guidance-note" id="critical-guidance-note">FOLLOW THE ROUTE</span>
+          </aside>
           <div class="game-overlay" id="game-overlay">
             <div class="menu-chrome">
               <a class="brand menu-brand" href="#" aria-label="Ambulance Route home">

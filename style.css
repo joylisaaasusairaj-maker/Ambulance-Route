@@ -86,6 +86,13 @@ h1 span { color: var(--lime); }
 .map-label-b { right: 18px; }
 .map-pin { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #d8ef93; color: #26352d; font-size: 12px; line-height: 1; }
 .hospital-pin { background: #f17e69; color: white; font-size: 9px; }
+.critical-guidance { position: absolute; z-index: 1; top: 16px; left: 50%; display: flex; align-items: center; gap: 9px; max-width: calc(100% - 28px); padding: 7px 10px; transform: translateX(-50%); border: 1px solid rgba(241, 124, 104, .55); border-radius: 5px; background: rgba(15, 25, 32, .94); box-shadow: 0 0 18px rgba(62, 115, 150, .22); color: #e7eef0; pointer-events: none; white-space: nowrap; }
+.critical-guidance[hidden] { display: none; }
+.critical-guidance-mark { color: #ffad68; font-size: 17px; line-height: 1; }
+.critical-guidance-copy { display: grid; gap: 2px; }
+.critical-guidance-copy small { color: #9cabb1; font-size: 7px; font-weight: 750; letter-spacing: 1px; }
+.critical-guidance-copy strong { color: #fff0dd; font-size: 11px; letter-spacing: .8px; }
+.critical-guidance-note { padding-left: 8px; border-left: 1px solid rgba(211, 225, 225, .2); color: #c3ced0; font-size: 7px; font-weight: 700; letter-spacing: .6px; }
 
 .game-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(13, 24, 30, .58); backdrop-filter: blur(2px); transition: opacity .25s ease, visibility .25s ease; }
 .game-overlay.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -150,6 +157,8 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
   .hint-divider, .controls-hint > span:last-child { display: none; }
   .footer-right { gap: 0; }
   .traffic-live { display: none; }
+  .critical-guidance { top: auto; bottom: 10px; gap: 7px; padding: 6px 8px; }
+  .critical-guidance-note { font-size: 6px; }
   .touch-controls { display: grid; grid-template-columns: repeat(4, 31px); gap: 4px; }
   .touch-controls button { height: 29px; padding: 0; border: 1px solid #45565e; border-radius: 5px; background: #283740; color: #e3ebe3; font-size: 15px; touch-action: none; }
   .touch-controls button:active { background: #45565e; }
