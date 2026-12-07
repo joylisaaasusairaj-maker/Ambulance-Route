@@ -26,6 +26,9 @@
   const HEIGHT = 700;
   const roadXs = [110, 360, 610, 860, 1110];
   const roadYs = [110, 350, 590];
+  const AMBULANCE_COLLISION_SIZE = Object.freeze({ length: 52, width: 22 });
+  const SAME_LANE_COLLISION_TOLERANCE = 12;
+  const COLLISION_GRACE_PERIOD = 1.25;
   const levels = [
     { name: "Downtown Dash", start: { x: 110, y: 590 }, destination: { x: 1110, y: 110 }, destinationName: "St. Mary's Hospital", mapLabel: "ST. MARY'S", seconds: 75 },
     { name: "Riverside Rescue", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Riverside Clinic", mapLabel: "RIVERSIDE", seconds: 68 },
@@ -350,7 +353,7 @@
     ctx.restore();
   }
 
-  function drawCar(car, isAmbulance, rotation = 0, time = 0) {
+  function drawCar(car, rotation = 0) {
     ctx.save();
     ctx.translate(car.x, car.y);
     if (rotation) ctx.rotate(rotation);
@@ -365,10 +368,10 @@
     ctx.fillRect(width * .18, -height / 2 - 2, 8, 4);
     ctx.fillRect(-width * .3, height / 2 - 2, 8, 4);
     ctx.fillRect(width * .18, height / 2 - 2, 8, 4);
-    ctx.fillStyle = isAmbulance ? "#f8f6e9" : car.color;
+    ctx.fillStyle = car.color;
     roundedRect(-width / 2, -height / 2, width, height, 6);
     ctx.fill();
-    ctx.fillStyle = isAmbulance ? "#d7e3df" : "rgba(206,221,220,.88)";
+    ctx.fillStyle = "rgba(206,221,220,.88)";
     roundedRect(-width * .24, -height * .34, width * .46, height * .68, 4);
     ctx.fill();
     ctx.fillStyle = "rgba(38,59,68,.78)";
@@ -376,26 +379,132 @@
     ctx.fill();
     ctx.fillStyle = "rgba(247,249,230,.55)";
     ctx.fillRect(-width * .19, -height * .27, width * .35, 1.5);
-    if (isAmbulance) {
-      ctx.fillStyle = "#d84f4d";
-      ctx.fillRect(-width * .2, -height * .39, width * .42, 2);
-      ctx.fillRect(-width * .2, height * .3, width * .42, 2);
-      ctx.fillRect(-width * .22, -2, 8, 4);
-      ctx.fillRect(-width * .19, -5, 3, 10);
-      ctx.fillStyle = time % 360 < 180 ? "#f45c57" : "#4d83db";
-      ctx.fillRect(width * .03, -height * .42, 5, 3);
-      ctx.fillStyle = time % 360 < 180 ? "#4d83db" : "#f45c57";
-      ctx.fillRect(width * .03 + 5, -height * .42, 5, 3);
-    } else {
-      ctx.fillStyle = "rgba(20,30,34,.7)";
-      ctx.fillRect(width * .34, -height * .34, 2, height * .68);
-    }
+    ctx.fillStyle = "rgba(20,30,34,.7)";
+    ctx.fillRect(width * .34, -height * .34, 2, height * .68);
     ctx.fillStyle = "#fff0bc";
     ctx.fillRect(width / 2 - 2, -height / 2 + 3, 2, 4);
     ctx.fillRect(width / 2 - 2, height / 2 - 7, 2, 4);
     ctx.fillStyle = "#e87762";
     ctx.fillRect(-width / 2, -height / 2 + 3, 2, 4);
     ctx.fillRect(-width / 2, height / 2 - 7, 2, 4);
+    ctx.restore();
+  }
+
+  function drawAmbulance(time) {
+    const position = getPlayerPosition();
+    const rotations = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+    const length = 50;
+    const width = 28;
+    const flash = Math.floor(time / 160) % 2 === 0;
+
+    ctx.save();
+    ctx.translate(position.x, position.y);
+    ctx.rotate(rotations[player.direction]);
+    ctx.scale(1.16, 1.16);
+
+    ctx.fillStyle = "rgba(16,26,30,.4)";
+    roundedRect(-length / 2 + 2, -width / 2 + 4, length, width, 7);
+    ctx.fill();
+
+    ctx.fillStyle = "#1c272c";
+    [-1, 1].forEach((side) => {
+      ctx.fillRect(-16, side * 11, 10, 4);
+      ctx.fillRect(10, side * 11, 10, 4);
+    });
+
+    const bodyGradient = ctx.createLinearGradient(-24, -14, 24, 14);
+    bodyGradient.addColorStop(0, "#ffffff");
+    bodyGradient.addColorStop(1, "#e4ece8");
+    roundedRect(-length / 2, -width / 2, length, width, 6);
+    ctx.fillStyle = bodyGradient;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(30,53,60,.55)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = "#d64849";
+    ctx.fillRect(-17, -10, 34, 2.5);
+    ctx.fillRect(-17, 7.5, 34, 2.5);
+
+    ctx.fillStyle = "#c9d9d8";
+    roundedRect(-13, -9, 25, 18, 4);
+    ctx.fill();
+    ctx.fillStyle = "#365968";
+    roundedRect(-11, -7, 11, 14, 3);
+    ctx.fill();
+    ctx.fillStyle = "#527380";
+    roundedRect(1, -7, 8, 14, 3);
+    ctx.fill();
+    ctx.fillStyle = "rgba(230,245,243,.56)";
+    ctx.fillRect(-9, -5, 7, 1.5);
+    ctx.fillRect(3, -5, 5, 1.5);
+
+    ctx.fillStyle = "#d64849";
+    ctx.fillRect(-7, -2, 12, 4);
+    ctx.fillRect(-3, -6, 4, 12);
+    ctx.fillStyle = "#a93b40";
+    ctx.font = "700 6px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("EMS", 10, 1);
+
+    ctx.strokeStyle = "rgba(55,78,82,.6)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(12, -9);
+    ctx.lineTo(12, 9);
+    ctx.moveTo(-14, -8);
+    ctx.lineTo(-14, 8);
+    ctx.stroke();
+
+    roundedRect(14, -9, 7, 18, 3);
+    ctx.fillStyle = "#243d49";
+    ctx.fill();
+    ctx.fillStyle = "rgba(226,241,239,.58)";
+    ctx.fillRect(16, -6, 4, 1.5);
+    ctx.fillStyle = "#303c40";
+    ctx.fillRect(21, -6, 4, 2);
+    ctx.fillRect(21, 4, 4, 2);
+
+    ctx.fillStyle = "#e8d7a1";
+    ctx.fillRect(23, -10, 2, 4);
+    ctx.fillRect(23, 6, 2, 4);
+    ctx.fillStyle = "#536168";
+    ctx.fillRect(22, -5, 2, 10);
+    ctx.fillStyle = "#dc5b55";
+    ctx.fillRect(-25, -10, 2, 4);
+    ctx.fillRect(-25, 6, 2, 4);
+    ctx.fillStyle = "#65777a";
+    ctx.fillRect(-23, -4, 2, 8);
+
+    ctx.save();
+    ctx.shadowBlur = flash ? 10 : 4;
+    ctx.shadowColor = flash ? "#fb5356" : "#4985ff";
+    ctx.fillStyle = flash ? "#fa5555" : "#4387ff";
+    roundedRect(4, -10, 6, 4, 1.5);
+    ctx.fill();
+    ctx.shadowColor = flash ? "#4387ff" : "#fb5356";
+    ctx.fillStyle = flash ? "#4387ff" : "#fa5555";
+    roundedRect(4, 6, 6, 4, 1.5);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(225,74,67,.85)";
+    for (let stripe = 0; stripe < 3; stripe += 1) {
+      ctx.beginPath();
+      ctx.moveTo(-24 + stripe * 3, -9);
+      ctx.lineTo(-22 + stripe * 3, -9);
+      ctx.lineTo(-24 + stripe * 3, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-24 + stripe * 3, 9);
+      ctx.lineTo(-22 + stripe * 3, 9);
+      ctx.lineTo(-24 + stripe * 3, 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 
@@ -407,6 +516,38 @@
     };
   }
 
+  function getCollisionBounds(position, axis, length, width) {
+    const halfLength = length / 2;
+    const halfWidth = width / 2;
+    return axis === "horizontal"
+      ? { left: position.x - halfLength, right: position.x + halfLength, top: position.y - halfWidth, bottom: position.y + halfWidth }
+      : { left: position.x - halfWidth, right: position.x + halfWidth, top: position.y - halfLength, bottom: position.y + halfLength };
+  }
+
+  function overlaps(first, second) {
+    return first.left < second.right && first.right > second.left && first.top < second.bottom && first.bottom > second.top;
+  }
+
+  function ambulanceHitsTraffic(position) {
+    const ambulanceBounds = getCollisionBounds(
+      position,
+      player.axis,
+      AMBULANCE_COLLISION_SIZE.length,
+      AMBULANCE_COLLISION_SIZE.width
+    );
+    return traffic.some((car) => {
+      const carPosition = { x: car.x, y: car.y };
+      const carBounds = getCollisionBounds(carPosition, car.axis, car.width, car.height);
+      if (car.axis === player.axis) {
+        const laneDifference = player.axis === "horizontal"
+          ? Math.abs(car.y - position.y)
+          : Math.abs(car.x - position.x);
+        if (laneDifference > SAME_LANE_COLLISION_TOLERANCE) return false;
+      }
+      return overlaps(ambulanceBounds, carBounds);
+    });
+  }
+
   function draw(time = 0) {
     if (!ctx) return;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
@@ -416,10 +557,9 @@
     drawDestination(time);
     traffic.forEach((car) => {
       const rotation = car.axis === "vertical" ? (car.direction < 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
-      drawCar(car, false, rotation);
+      drawCar(car, rotation);
     });
-    const verticalRotation = player.direction === "up" ? -Math.PI / 2 : player.direction === "down" ? Math.PI / 2 : 0;
-    drawCar({ ...getPlayerPosition(), direction: directions[player.direction].x || 1, width: 43, height: 22 }, true, verticalRotation, time);
+    drawAmbulance(time);
   }
 
   function nearest(values, value) {
@@ -571,7 +711,7 @@
     player.requested = "right";
     player.distance = 0;
     remaining = levels[selectedLevel].seconds;
-    hitCooldown = 0;
+    hitCooldown = COLLISION_GRACE_PERIOD;
     traffic.forEach((car, index) => {
       if (car.axis === "horizontal") {
         car.x = (index * 173 + Math.floor(index / 6) * 97) % WIDTH;
@@ -693,14 +833,7 @@
     player.distance += speed * delta;
     if (hitCooldown === 0) {
       const position = getPlayerPosition();
-      const collision = traffic.some((car) => {
-        const distanceX = Math.abs(car.x - position.x);
-        const distanceY = Math.abs(car.y - position.y);
-        if (car.axis !== player.axis) return distanceX < 31 && distanceY < 30;
-        if (player.axis === "horizontal") return distanceX < 41 && distanceY < 12;
-        return distanceX < 12 && distanceY < 41;
-      });
-      if (collision) {
+      if (ambulanceHitsTraffic(position)) {
         hitCooldown = 1.1;
         remaining = Math.max(0, remaining - 3);
         showToast("Traffic delay  ·  −3 seconds");
