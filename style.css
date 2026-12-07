@@ -348,7 +348,7 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
 .subscreen-heading h2 span, .settings-card h2 span, .dialog-card h2 span { color: var(--lime); }
 .subscreen-heading > p, .settings-card > p, .dialog-card > p { margin: 9px 0 0; color: #aebdba; font-size: 12px; line-height: 1.5; }
 
-.level-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.level-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .level-card { min-width: 0; padding: 17px; border: 1px solid rgba(209,224,214,.17); border-radius: 7px; background: rgba(21,37,42,.86); transition: border-color .18s, background .18s, transform .18s; }
 .level-card.is-selected { border-color: rgba(200,237,118,.72); background: linear-gradient(145deg, rgba(44,61,49,.92), rgba(22,39,42,.92)); box-shadow: inset 0 0 0 1px rgba(200,237,118,.12); }
 .level-number { color: var(--lime); font-size: 12px; letter-spacing: 1.4px; }
@@ -367,6 +367,10 @@ kbd { display: inline-grid; place-items: center; width: 16px; height: 14px; bord
 .selection-summary { color: #849594; font-size: 8px; }
 .selection-summary strong { margin-left: 8px; color: #e0e8df; letter-spacing: .3px; }
 .start-selected-button { width: auto; min-width: 220px; padding: 10px 14px; font-size: 11px; }
+
+@media (max-width: 900px) {
+  .level-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .info-screen { max-width: 800px; }
 .instruction-grid { display: grid; gap: 9px; margin: 22px 0 18px; }

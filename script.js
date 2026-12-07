@@ -57,7 +57,8 @@
   const levels = [
     { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 120, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
     { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 60, cityTraffic: true, trafficLimit: 80, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.4, trafficSpawnInterval: [2.2, 3.8], trafficSpawnClearance: 200 },
-    { name: "Emergency Rush", start: { x: 110, y: 590 }, destination: { x: 860, y: 110 }, destinationName: "Riverside Emergency Center", mapLabel: "RIVERSIDE", seconds: 38, cityTraffic: true, emergencyRush: true, trafficLimit: 88, initialTrafficPerLane: 1, trafficSpeedMultiplier: 1.65, trafficSpawnInterval: [1.6, 2.4], trafficSpawnClearance: 230 }
+    { name: "Emergency Rush", start: { x: 110, y: 590 }, destination: { x: 860, y: 110 }, destinationName: "Riverside Emergency Center", mapLabel: "RIVERSIDE", seconds: 38, cityTraffic: true, emergencyRush: true, trafficLimit: 88, initialTrafficPerLane: 1, trafficSpeedMultiplier: 1.65, trafficSpawnInterval: [1.6, 2.4], trafficSpawnClearance: 230 },
+    { name: "Harbor Run", start: { x: 1110, y: 110 }, destination: { x: 360, y: 590 }, destinationName: "Harbor Medical Center", mapLabel: "HARBOR", seconds: 34, cityTraffic: true, finalRoute: true, trafficLimit: 84, initialTrafficPerLane: 1, trafficSpeedMultiplier: 1.55, trafficSpawnInterval: [1.7, 2.5], trafficSpawnClearance: 230 }
   ];
   function loadHighestUnlockedLevelIndex() {
     try {
@@ -1073,6 +1074,15 @@
       mapDestination.setAttribute("cx", "252");
       mapDestination.setAttribute("cy", "70");
       mapCross.setAttribute("d", "M252 66v8m-4-4h8");
+    } else if (level.finalRoute) {
+      mapRoad.setAttribute("d", "M14 24h272M14 70h272M14 116h272M46 8v130M112 8v130M180 8v130M252 8v130");
+      mapRoute.setAttribute("d", "M252 24v46h-72v46h-68");
+      mapGlow.setAttribute("d", "M252 24v46h-72v46h-68");
+      mapOrigin.setAttribute("cx", "252");
+      mapOrigin.setAttribute("cy", "24");
+      mapDestination.setAttribute("cx", "112");
+      mapDestination.setAttribute("cy", "116");
+      mapCross.setAttribute("d", "M112 112v8m-4-4h8");
     } else if (level.emergencyRush) {
       mapRoad.setAttribute("d", "M14 24h272M14 70h272M14 116h272M46 8v130M112 8v130M180 8v130M252 8v130");
       mapRoute.setAttribute("d", "M46 116h66V70h68V24h72");
@@ -1098,7 +1108,7 @@
     missionLabel.textContent = `EMERGENCY RESPONSE · MISSION ${String(selectedLevel + 1).padStart(2, "0")}`;
     document.getElementById("area-map-name").textContent = level.trainingRoad
       ? "TRAINING ROAD"
-      : (level.emergencyRush ? "EMERGENCY CORRIDOR" : (level.cityTraffic ? "CITY CENTER" : "DOWNTOWN"));
+      : (level.finalRoute ? "HARBOR DISTRICT" : (level.emergencyRush ? "EMERGENCY CORRIDOR" : (level.cityTraffic ? "CITY CENTER" : "DOWNTOWN")));
     document.getElementById("selected-level-name").textContent = level.name;
     destinationNameDisplay.textContent = level.destinationName;
     destinationMapName.textContent = level.mapLabel;
