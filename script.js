@@ -57,7 +57,7 @@
   const levels = [
     { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 120, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
     { name: "City Traffic", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Central City Hospital", mapLabel: "CENTRAL CITY", seconds: 60, cityTraffic: true, trafficLimit: 80, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.4, trafficSpawnInterval: [2.2, 3.8], trafficSpawnClearance: 200 },
-    { name: "Westside Urgent", start: { x: 110, y: 110 }, destination: { x: 860, y: 590 }, destinationName: "Westside Trauma Centre", mapLabel: "WESTSIDE", seconds: 65 }
+    { name: "Emergency Rush", start: { x: 110, y: 590 }, destination: { x: 860, y: 110 }, destinationName: "Riverside Emergency Center", mapLabel: "RIVERSIDE", seconds: 45, cityTraffic: true, emergencyRush: true, trafficLimit: 90, initialTrafficPerLane: 2, trafficSpeedMultiplier: 1.55, trafficSpawnInterval: [1.8, 2.8], trafficSpawnClearance: 230 }
   ];
   function loadHighestUnlockedLevelIndex() {
     try {
@@ -220,6 +220,12 @@
     const level = levels[selectedLevel];
     if (level.trainingRoad) return Math.random() < 0.8 ? "car" : "van";
     const choice = Math.random();
+    if (level.emergencyRush) {
+      if (choice < 0.2) return "car";
+      if (choice < 0.43) return "van";
+      if (choice < 0.74) return "truck";
+      return "bus";
+    }
     if (level.cityTraffic) {
       if (choice < 0.36) return "car";
       if (choice < 0.58) return "van";
@@ -612,7 +618,49 @@
     ctx.restore();
   }
 
-  function drawCityDetails() {
+  function drawEmergencyBeacon(x, y, time, phase) {
+    const redActive = (Math.floor(time / 180) + phase) % 2 === 0;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "#293b40";
+    roundedRect(-10, -7, 20, 14, 4);
+    ctx.fill();
+    ctx.shadowBlur = 9;
+    ctx.shadowColor = redActive ? "#f45158" : "#4387ff";
+    ctx.fillStyle = redActive ? "#f45158" : "#4387ff";
+    ctx.beginPath();
+    ctx.arc(-4, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = redActive ? "#4387ff" : "#f45158";
+    ctx.fillStyle = redActive ? "#4387ff" : "#f45158";
+    ctx.beginPath();
+    ctx.arc(4, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawEmergencyRoadside(time) {
+    const hazards = [
+      { x: 235, y: 638, rotation: 0 },
+      { x: 312, y: 470, rotation: Math.PI / 2 },
+      { x: 485, y: 302, rotation: 0 },
+      { x: 658, y: 230, rotation: Math.PI / 2 },
+      { x: 735, y: 638, rotation: 0 },
+      { x: 918, y: 62, rotation: 0 }
+    ];
+    hazards.forEach((hazard, index) => {
+      ctx.save();
+      ctx.translate(hazard.x, hazard.y);
+      ctx.rotate(hazard.rotation);
+      drawRoadsideBarrier(0, 0);
+      drawTrafficCone(-24, 0);
+      drawTrafficCone(24, 0);
+      ctx.restore();
+      drawEmergencyBeacon(hazard.x, hazard.y - 14, time, index);
+    });
+  }
+
+  function drawCityDetails(time = 0) {
     const level = levels[selectedLevel];
     if (level.trainingRoad) return;
     const horizontalMidpoints = roadXs.slice(0, -1).map((x, index) => (x + roadXs[index + 1]) / 2);
@@ -645,6 +693,7 @@
         });
       });
     }
+    if (level.emergencyRush) drawEmergencyRoadside(time);
   }
 
   function drawDestination(time) {
@@ -968,7 +1017,7 @@
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawGround();
     drawRoads();
-    drawCityDetails();
+    drawCityDetails(time);
     drawDestination(time);
     traffic.forEach((car) => {
       const rotation = car.axis === "vertical" ? (car.direction < 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
@@ -1022,6 +1071,15 @@
       mapDestination.setAttribute("cx", "252");
       mapDestination.setAttribute("cy", "70");
       mapCross.setAttribute("d", "M252 66v8m-4-4h8");
+    } else if (level.emergencyRush) {
+      mapRoad.setAttribute("d", "M14 24h272M14 70h272M14 116h272M46 8v130M112 8v130M180 8v130M252 8v130");
+      mapRoute.setAttribute("d", "M46 116h66V70h68V24h72");
+      mapGlow.setAttribute("d", "M46 116h66V70h68V24h72");
+      mapOrigin.setAttribute("cx", "46");
+      mapOrigin.setAttribute("cy", "116");
+      mapDestination.setAttribute("cx", "252");
+      mapDestination.setAttribute("cy", "24");
+      mapCross.setAttribute("d", "M252 20v8m-4-4h8");
     } else {
       mapRoad.setAttribute("d", "M14 24h272M14 70h272M14 116h272M46 8v130M112 8v130M180 8v130M252 8v130");
       mapRoute.setAttribute("d", "M46 116v-46h66V24h140");
@@ -1038,7 +1096,7 @@
     missionLabel.textContent = `EMERGENCY RESPONSE · MISSION ${String(selectedLevel + 1).padStart(2, "0")}`;
     document.getElementById("area-map-name").textContent = level.trainingRoad
       ? "TRAINING ROAD"
-      : (level.cityTraffic ? "CITY CENTER" : "DOWNTOWN");
+      : (level.emergencyRush ? "EMERGENCY CORRIDOR" : (level.cityTraffic ? "CITY CENTER" : "DOWNTOWN"));
     document.getElementById("selected-level-name").textContent = level.name;
     destinationNameDisplay.textContent = level.destinationName;
     destinationMapName.textContent = level.mapLabel;
@@ -1246,9 +1304,11 @@
     readyDescription.textContent = `Reach ${destinationName} within ${formatTime(remaining)}.`;
     readyInstructions.textContent = levels[selectedLevel].trainingRoad
       ? "Two-lane road: ↑/W accelerate, ↓/S brake, ←/A or →/D steer. Stay in lane and avoid traffic; collisions cost 3 seconds."
-      : (levels[selectedLevel].cityTraffic
-        ? "Steer through tight lanes and brake for congestion. Watch signals, buses, and trucks; collisions cost 3 seconds."
-        : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds.");
+      : (levels[selectedLevel].emergencyRush
+        ? "Follow four tight turns to Riverside Emergency Center. Use ←/→ to turn, ↑ to accelerate, and ↓ to brake; watch flashing beacons, heavy traffic, and roadwork barriers."
+        : (levels[selectedLevel].cityTraffic
+          ? "Steer through tight lanes and brake for congestion. Watch signals, buses, and trucks; collisions cost 3 seconds."
+          : "↑/W accelerate, ↓/S brake, ←/A or →/D steer. Avoid traffic; collisions cost 3 seconds."));
     updateHud();
     setGameState(GAME_STATES.READY, "ready");
   }
