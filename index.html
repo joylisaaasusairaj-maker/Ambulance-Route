@@ -76,7 +76,7 @@
 
         <div class="canvas-wrap">
           <canvas id="game-canvas" width="1200" height="700" aria-label="Top-down city map. Use left and right to steer, up to accelerate, and down to brake."></canvas>
-          <div class="map-label map-label-a"><span class="map-pin" aria-hidden="true">+</span> DOWNTOWN</div>
+          <div class="map-label map-label-a"><span class="map-pin" aria-hidden="true">+</span> <span id="area-map-name">TRAINING ROAD</span></div>
           <div class="map-label map-label-b"><span class="map-pin hospital-pin" aria-hidden="true">✚</span> <span id="destination-map-name">ST. MARY'S</span></div>
           <div class="game-overlay" id="game-overlay">
             <div class="menu-chrome">
@@ -121,12 +121,12 @@
                   </div>
                   <div class="route-preview" aria-hidden="true">
                     <svg viewBox="0 0 300 145" fill="none">
-                      <path class="mini-map-road" d="M14 24h272M14 70h272M14 116h272M46 8v130M112 8v130M180 8v130M252 8v130"/>
-                      <path class="mini-map-route" d="M46 116v-46h66V24h140"/>
-                      <circle class="mini-map-origin" cx="46" cy="116" r="6"/>
-                      <circle class="mini-map-destination" cx="252" cy="24" r="7"/>
-                      <path class="mini-map-cross" d="M252 20v8m-4-4h8"/>
-                      <path class="mini-map-glow" d="M46 116v-46h66V24h140"/>
+                      <path class="mini-map-road" id="mini-map-road" d="M14 24h272M14 70h272M14 116h272M46 8v130M112 8v130M180 8v130M252 8v130"/>
+                      <path class="mini-map-route" id="mini-map-route" d="M46 116v-46h66V24h140"/>
+                      <circle class="mini-map-origin" id="mini-map-origin" cx="46" cy="116" r="6"/>
+                      <circle class="mini-map-destination" id="mini-map-destination" cx="252" cy="24" r="7"/>
+                      <path class="mini-map-cross" id="mini-map-cross" d="M252 20v8m-4-4h8"/>
+                      <path class="mini-map-glow" id="mini-map-glow" d="M46 116v-46h66V24h140"/>
                     </svg>
                     <span class="route-origin-label">UNIT AM-07</span>
                     <span class="route-destination-label">HOSPITAL</span>
@@ -151,9 +151,9 @@
                 <div class="level-grid">
                   <article class="level-card is-selected" data-level-card="0">
                     <div class="level-card-top"><span class="level-number">01</span><span class="level-selection-label">SELECTED</span></div>
-                    <h3>Downtown Dash</h3>
-                    <p>Thread the central grid and reach St. Mary's.</p>
-                    <div class="level-card-meta"><span>75 SEC</span><span>◈ EASY</span></div>
+                    <h3>Training Road</h3>
+                    <p>Follow the marked two-lane road straight to Northside Hospital.</p>
+                    <div class="level-card-meta"><span>90 SEC</span><span>◈ TRAINING</span></div>
                     <button class="level-select-button" type="button" data-select-level="0">Selected <span aria-hidden="true">✓</span></button>
                   </article>
                   <article class="level-card" data-level-card="1">

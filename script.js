@@ -48,7 +48,7 @@
   const STEERING_RESPONSE = 8;
   const MAX_LANE_SHIFT = 13;
   const levels = [
-    { name: "Downtown Dash", start: { x: 110, y: 590 }, destination: { x: 1110, y: 110 }, destinationName: "St. Mary's Hospital", mapLabel: "ST. MARY'S", seconds: 75 },
+    { name: "Training Road", start: { x: 110, y: 350 }, destination: { x: 1110, y: 350 }, destinationName: "Northside Hospital", mapLabel: "NORTHSIDE", seconds: 90, trainingRoad: true, trafficLimit: 4, trafficSpeed: [38, 54], trafficSpawnInterval: [10, 14] },
     { name: "Riverside Rescue", start: { x: 1110, y: 590 }, destination: { x: 610, y: 110 }, destinationName: "Riverside Clinic", mapLabel: "RIVERSIDE", seconds: 68 },
     { name: "Westside Urgent", start: { x: 110, y: 110 }, destination: { x: 860, y: 590 }, destinationName: "Westside Trauma Centre", mapLabel: "WESTSIDE", seconds: 65 }
   ];
@@ -100,7 +100,7 @@
   const directionAngles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 
   let gameState = GAME_STATES.MAIN_MENU;
-  let remaining = 75;
+  let remaining = levels[selectedLevel].seconds;
   let score = 0;
   let lastFrame = 0;
   let collisionCooldown = 0;
@@ -150,6 +150,23 @@
   }
 
   function createTrafficLanes() {
+    trafficLanes.length = 0;
+    if (levels[selectedLevel].trainingRoad) {
+      [
+        { offset: -17, direction: 1 },
+        { offset: 17, direction: -1 }
+      ].forEach(({ offset, direction }) => {
+        trafficLanes.push({
+          axis: "horizontal",
+          coordinate: levels[selectedLevel].start.y + offset,
+          direction,
+          length: WIDTH,
+          nextSpawn: randomBetween(...levels[selectedLevel].trafficSpawnInterval)
+        });
+      });
+      return;
+    }
+
     const laneOffsets = [-29, -11, 11, 29];
     roadYs.forEach((roadY) => {
       laneOffsets.forEach((offset, laneIndex) => {
@@ -180,6 +197,7 @@
   }
 
   function chooseVehicleType() {
+    if (levels[selectedLevel].trainingRoad) return Math.random() < 0.8 ? "car" : "van";
     const choice = Math.random();
     if (choice < 0.5) return "car";
     if (choice < 0.72) return "van";
@@ -188,6 +206,7 @@
   }
 
   function createTrafficVehicle(lane, coordinate) {
+    const level = levels[selectedLevel];
     const type = chooseVehicleType();
     const spec = vehicleSpecs[type];
     const vehicle = {
@@ -197,7 +216,7 @@
       type,
       width: spec.width,
       height: spec.height,
-      speed: randomBetween(spec.speed[0], spec.speed[1]),
+      speed: randomBetween(...(level.trafficSpeed || spec.speed)),
       color: spec.colors[Math.floor(Math.random() * spec.colors.length)],
       cargoColor: type === "truck" ? ["#d4c7a6", "#9aa7a2", "#b8a283"][Math.floor(Math.random() * 3)] : null
     };
@@ -240,11 +259,12 @@
 
   function resetTraffic() {
     traffic.length = 0;
+    const level = levels[selectedLevel];
     trafficLanes.forEach((lane) => {
-      lane.nextSpawn = randomBetween(2.5, 6.5);
-      const initialCount = Math.random() < 0.4 ? 2 : 1;
+      lane.nextSpawn = randomBetween(...(level.trafficSpawnInterval || [2.5, 6.5]));
+      const initialCount = level.trainingRoad ? 1 : (Math.random() < 0.4 ? 2 : 1);
       for (let count = 0; count < initialCount; count += 1) {
-        for (let attempt = 0; attempt < 24 && traffic.length < TRAFFIC_LIMIT; attempt += 1) {
+        for (let attempt = 0; attempt < 24 && traffic.length < (level.trafficLimit || TRAFFIC_LIMIT); attempt += 1) {
           const vehicle = createTrafficVehicle(lane, Math.random() * lane.length);
           if (isSafeTrafficSpawn(vehicle)) {
             traffic.push(vehicle);
@@ -276,7 +296,65 @@
     ctx.fill();
   }
 
+  function drawTrainingGround() {
+    ctx.fillStyle = "#a9b99a";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = "rgba(239,239,209,.1)";
+    for (let x = 14; x < WIDTH; x += 44) {
+      for (let y = 16 + (x % 3) * 7; y < HEIGHT; y += 45) {
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+
+    const trainingBuildings = [
+      { x: 34, y: 82, width: 138, height: 150, tone: "#c5c0ae" },
+      { x: 214, y: 112, width: 160, height: 122, tone: "#b9c1b2" },
+      { x: 428, y: 77, width: 155, height: 157, tone: "#d0c3aa" },
+      { x: 657, y: 107, width: 165, height: 127, tone: "#b6c2b1" },
+      { x: 890, y: 80, width: 150, height: 154, tone: "#c5c0ae" },
+      { x: 1048, y: 120, width: 122, height: 114, tone: "#b9c1b2" },
+      { x: 48, y: 466, width: 152, height: 146, tone: "#b9c1b2" },
+      { x: 256, y: 478, width: 166, height: 134, tone: "#d0c3aa" },
+      { x: 481, y: 456, width: 142, height: 156, tone: "#c5c0ae" },
+      { x: 677, y: 475, width: 174, height: 137, tone: "#b6c2b1" },
+      { x: 910, y: 457, width: 155, height: 155, tone: "#d0c3aa" }
+    ];
+    trainingBuildings.forEach((building) => {
+      ctx.fillStyle = "rgba(43,57,51,.23)";
+      roundedRect(building.x + 3, building.y + 5, building.width, building.height, 5);
+      ctx.fill();
+      ctx.fillStyle = building.tone;
+      roundedRect(building.x, building.y, building.width, building.height, 5);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,244,215,.42)";
+      ctx.strokeStyle = "rgba(255,244,215,.42)";
+      ctx.lineWidth = 1;
+      roundedRect(building.x + 5, building.y + 5, building.width - 10, building.height - 10, 3);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(76,88,77,.36)";
+      ctx.fillRect(building.x + 10, building.y + 10, building.width - 20, 4);
+      ctx.fillStyle = "rgba(113,131,117,.5)";
+      for (let wx = building.x + 13; wx < building.x + building.width - 10; wx += 19) {
+        for (let wy = building.y + 25; wy < building.y + building.height - 12; wy += 21) {
+          ctx.fillRect(wx, wy, 7, 7);
+        }
+      }
+      ctx.fillStyle = "rgba(94,112,104,.58)";
+      ctx.fillRect(building.x + building.width * .45, building.y + building.height - 21, 16, 16);
+    });
+
+    for (let x = 95; x < WIDTH; x += 190) {
+      drawTree(x, 292, 8);
+      drawTree(x + 76, 407, 8);
+    }
+  }
+
   function drawGround() {
+    if (levels[selectedLevel].trainingRoad) {
+      drawTrainingGround();
+      return;
+    }
+
     ctx.fillStyle = "#a9b99a";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     ctx.fillStyle = "rgba(239,239,209,.1)";
@@ -344,6 +422,34 @@
   }
 
   function drawRoads() {
+    if (levels[selectedLevel].trainingRoad) {
+      const roadY = levels[selectedLevel].start.y;
+      ctx.fillStyle = "#c5c1ad";
+      ctx.fillRect(0, roadY - 48, WIDTH, 96);
+      ctx.fillStyle = "#ebe3ce";
+      ctx.fillRect(0, roadY - 35, WIDTH, 3);
+      ctx.fillRect(0, roadY + 32, WIDTH, 3);
+      ctx.fillStyle = "#3e4b50";
+      ctx.fillRect(0, roadY - 32, WIDTH, 64);
+      ctx.strokeStyle = "rgba(232,236,222,.78)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, roadY - 30);
+      ctx.lineTo(WIDTH, roadY - 30);
+      ctx.moveTo(0, roadY + 30);
+      ctx.lineTo(WIDTH, roadY + 30);
+      ctx.stroke();
+      ctx.strokeStyle = "#e7c86d";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, roadY - 2);
+      ctx.lineTo(WIDTH, roadY - 2);
+      ctx.moveTo(0, roadY + 2);
+      ctx.lineTo(WIDTH, roadY + 2);
+      ctx.stroke();
+      return;
+    }
+
     ctx.fillStyle = "#c5c1ad";
     roadXs.forEach((x) => ctx.fillRect(x - 52, 0, 104, HEIGHT));
     roadYs.forEach((y) => ctx.fillRect(0, y - 52, WIDTH, 104));
@@ -436,6 +542,7 @@
   }
 
   function drawCityDetails() {
+    if (levels[selectedLevel].trainingRoad) return;
     const horizontalMidpoints = roadXs.slice(0, -1).map((x, index) => (x + roadXs[index + 1]) / 2);
     const verticalMidpoints = roadYs.slice(0, -1).map((y, index) => (y + roadYs[index + 1]) / 2);
     roadYs.forEach((y) => {
@@ -673,8 +780,9 @@
   }
 
   function getPlayerPosition() {
+    const horizontalLaneOffset = levels[selectedLevel].trainingRoad ? 17 : 14;
     const laneOffset = player.axis === "horizontal"
-      ? (player.direction === "right" ? 14 : -14)
+      ? (player.direction === "right" ? horizontalLaneOffset : -horizontalLaneOffset)
       : (player.direction === "down" ? -14 : 14);
     const movement = directions[player.direction];
     return {
@@ -811,10 +919,36 @@
 
   function updateLevelMenu() {
     const level = levels[selectedLevel];
+    const mapRoad = document.getElementById("mini-map-road");
+    const mapRoute = document.getElementById("mini-map-route");
+    const mapGlow = document.getElementById("mini-map-glow");
+    const mapOrigin = document.getElementById("mini-map-origin");
+    const mapDestination = document.getElementById("mini-map-destination");
+    const mapCross = document.getElementById("mini-map-cross");
+    if (level.trainingRoad) {
+      mapRoad.setAttribute("d", "M14 66h272M14 74h272");
+      mapRoute.setAttribute("d", "M46 70h206");
+      mapGlow.setAttribute("d", "M46 70h206");
+      mapOrigin.setAttribute("cx", "46");
+      mapOrigin.setAttribute("cy", "70");
+      mapDestination.setAttribute("cx", "252");
+      mapDestination.setAttribute("cy", "70");
+      mapCross.setAttribute("d", "M252 66v8m-4-4h8");
+    } else {
+      mapRoad.setAttribute("d", "M14 24h272M14 70h272M14 116h272M46 8v130M112 8v130M180 8v130M252 8v130");
+      mapRoute.setAttribute("d", "M46 116v-46h66V24h140");
+      mapGlow.setAttribute("d", "M46 116v-46h66V24h140");
+      mapOrigin.setAttribute("cx", "46");
+      mapOrigin.setAttribute("cy", "116");
+      mapDestination.setAttribute("cx", "252");
+      mapDestination.setAttribute("cy", "24");
+      mapCross.setAttribute("d", "M252 20v8m-4-4h8");
+    }
     menuLevelCode.textContent = `CALL ${String(selectedLevel + 1).padStart(2, "0")}`;
     menuDestination.textContent = level.destinationName;
     menuTimeWindow.textContent = formatTime(level.seconds);
     missionLabel.textContent = `EMERGENCY RESPONSE · MISSION ${String(selectedLevel + 1).padStart(2, "0")}`;
+    document.getElementById("area-map-name").textContent = level.trainingRoad ? "TRAINING ROAD" : "DOWNTOWN";
     document.getElementById("selected-level-name").textContent = level.name;
     destinationNameDisplay.textContent = level.destinationName;
     destinationMapName.textContent = level.mapLabel;
@@ -839,6 +973,8 @@
     remaining = levels[index].seconds;
     score = 0;
     resetPlayer(start);
+    createTrafficLanes();
+    resetTraffic();
     updateLevelMenu();
     updateHud();
     draw(performance.now());
@@ -923,7 +1059,9 @@
 
   function updateHud() {
     const position = getPlayerPosition();
-    const distance = Math.abs(destination.x - position.x) + Math.abs(destination.y - position.y);
+    const distance = levels[selectedLevel].trainingRoad
+      ? Math.abs(destination.x - position.x)
+      : Math.abs(destination.x - position.x) + Math.abs(destination.y - position.y);
     const progress = Math.max(0, Math.min(100, Math.round((1 - distance / initialDistance) * 100)));
     distanceDisplay.textContent = `${(distance / 1000).toFixed(2)} km`;
     speedDisplay.textContent = `${Math.round(player.speed * 0.48)} km/h`;
@@ -1037,6 +1175,7 @@
   }
 
   function tryTurn() {
+    if (levels[selectedLevel].trainingRoad) return;
     if (player.turnLock) {
       const position = player.turnLock.axis === "horizontal" ? player.x : player.y;
       if (Math.abs(position - player.turnLock.coordinate) > 24) player.turnLock = null;
@@ -1074,6 +1213,8 @@
   }
 
   function updateTraffic(delta) {
+    const level = levels[selectedLevel];
+    const trafficLimit = level.trafficLimit || TRAFFIC_LIMIT;
     for (let index = traffic.length - 1; index >= 0; index -= 1) {
       const vehicle = traffic[index];
       const coordinateKey = vehicle.axis === "horizontal" ? "x" : "y";
@@ -1087,7 +1228,7 @@
 
     trafficLanes.forEach((lane) => {
       lane.nextSpawn -= delta;
-      if (lane.nextSpawn > 0 || traffic.length >= TRAFFIC_LIMIT) return;
+      if (lane.nextSpawn > 0 || traffic.length >= trafficLimit) return;
 
       const vehicle = createTrafficVehicle(lane, 0);
       const spawnCoordinate = lane.direction > 0
@@ -1098,7 +1239,7 @@
 
       if (isSafeTrafficSpawn(vehicle)) {
         traffic.push(vehicle);
-        lane.nextSpawn = randomBetween(5.5, 10.5);
+        lane.nextSpawn = randomBetween(...(level.trafficSpawnInterval || [5.5, 10.5]));
       } else {
         lane.nextSpawn = randomBetween(0.65, 1.4);
       }
